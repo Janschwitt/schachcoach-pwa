@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schach-Spickzettel: Vor jedem Zug</title>
+<meta name="claude:search" content="Spickzettel zum Schachcoach: Checkliste mit vier Fragen vor jedem Zug, Figurenwerte, Abtauschregel, Taktikmuster, Positions- und Planchecks.">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0eb;--card:#fbfbf8;--ink:#1d2b24;--mute:#5d6b63;--line:#d9ddd5;--g:#356b52;--gold:#c8962b;--red:#b3402f;--blue:#2a6aa8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'Alegreya Sans',system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+h1,h2,h3{font-family:Alegreya,Georgia,serif;line-height:1.2;margin:0}
+h1{font-size:2rem}
+.sub{color:var(--mute);margin:4px 0 22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 18px 14px;margin:0 0 16px}
+.q{border-left:6px solid var(--c);}
+.q h2{font-size:1.35rem;display:flex;gap:10px;align-items:baseline}
+.q h2 b{color:var(--c);font-size:1.6rem}
+.q .why{color:var(--mute);margin:2px 0 8px}
+ul{list-style:none;margin:8px 0 0;padding:0}
+li{padding:7px 0 7px 34px;position:relative;border-top:1px solid var(--line);cursor:pointer;user-select:none}
+li:first-child{border-top:0}
+li::before{content:"";position:absolute;left:4px;top:11px;width:18px;height:18px;border:2px solid var(--mute);border-radius:5px;background:#fff}
+li.on{color:var(--mute);text-decoration:line-through}
+li.on::before{background:var(--c,var(--g));border-color:var(--c,var(--g))}
+li.on::after{content:"✓";position:absolute;left:8px;top:7px;color:#fff;font-size:15px;font-weight:700;text-decoration:none}
+li b{font-weight:700}
+.tools{display:flex;gap:10px;margin:0 0 16px;flex-wrap:wrap}
+button{font:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer;color:var(--ink)}
+button:hover{border-color:var(--g)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.grid .card{margin:0}
+h3{font-size:1.15rem;margin-bottom:6px}
+table{border-collapse:collapse;width:100%}
+td{padding:4px 6px;border-top:1px solid var(--line)}
+tr:first-child td{border-top:0}
+td:first-child{font-weight:700;white-space:nowrap}
+p{margin:6px 0}
+.small{color:var(--mute);font-size:.95rem}
+.rule{background:#f3efe2;border:1px solid #e3d9b8;border-radius:10px;padding:10px 12px;margin-top:8px}
+@media print{body{background:#fff}.tools{display:none}.card{break-inside:avoid}}
+</style>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#356b52">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spickzettel">
+<link rel="apple-touch-icon" href="/icons/icon-180.png">
+<link rel="icon" href="/icons/icon-192.png">
+</head>
+<body>
+<main>
+<p class="small"><a href="/" style="color:inherit">← Zum Schachcoach</a></p>
+<h1>Vor jedem Zug</h1>
+<p class="sub">Vier Fragen, immer in dieser Reihenfolge. Tippe die Punkte an, um sie abzuhaken (nur zum Üben, nichts wird gespeichert).</p>
+<div class="tools"><button id="reset">Alle zurücksetzen</button><button onclick="print()">Drucken</button></div>
+
+<section class="card q" style="--c:var(--red)">
+<h2><b>1</b>Was droht mir?</h2>
+<p class="why">Schau zuerst auf den letzten Zug deines Gegners. Was hat er jetzt vor?</p>
+<ul>
+<li><b>Hängt etwas von mir?</b> Eine Figur, die nicht gedeckt ist oder von einer billigeren Figur angegriffen wird.</li>
+<li><b>Schach oder Schlagzug?</b> Welche Schachs und Schläge hat er jetzt?</li>
+<li><b>Gabel?</b> Kann eine Figur zwei meiner Figuren gleichzeitig angreifen?</li>
+<li><b>Fesselung oder Spieß?</b> Steht etwas hinter meiner Figur auf einer Linie?</li>
+<li><b>Abzug?</b> Gibt er mit einem Zug eine Linie frei?</li>
+</ul>
+</section>
+
+<section class="card q" style="--c:var(--g)">
+<h2><b>2</b>Was kann ich gewinnen?</h2>
+<p class="why">Erst die Chance suchen, dann den Plan machen.</p>
+<ul>
+<li><b>Hängt bei ihm etwas?</b> Ungedeckte Figuren, Figuren, die ich mit einer billigeren angreife.</li>
+<li><b>Lohnt sich der Tausch?</b> Zähle: Angreifer gegen Verteidiger. Beginne mit der billigsten Figur.</li>
+<li><b>Taktik?</b> Gabel, Fesselung, Spieß, Abzug. Alle Schachs, Schläge und Drohungen durchgehen.</li>
+<li><b>Kann ich eine Figur gewinnen?</b> Eine gefesselte Figur doppelt angreifen, eine Figur ohne Rückzugsfeld einsperren.</li>
+</ul>
+</section>
+
+<section class="card q" style="--c:var(--gold)">
+<h2><b>3</b>Was verbessere ich?</h2>
+<p class="why">Keine Taktik da? Dann mach deine Stellung besser.</p>
+<ul>
+<li><b>Meine schlechteste Figur:</b> Welche hat die wenigsten Felder? Bring sie ins Spiel.</li>
+<li><b>Linien:</b> Gibt es eine offene oder halboffene Linie für meinen Turm?</li>
+<li><b>Außenposten:</b> Gibt es ein Feld, das mein Bauer deckt und das kein Gegnerbauer angreifen kann?</li>
+<li><b>Königssicherheit:</b> Bin ich rochiert? Ist der Bauernschutz noch intakt?</li>
+<li><b>Mein Plan:</b> Welche Schwäche greife ich an und wie bringe ich die Figuren dorthin?</li>
+</ul>
+</section>
+
+<section class="card q" style="--c:var(--blue)">
+<h2><b>4</b>Ist mein Zug sicher?</h2>
+<p class="why">Der Test, den du nie überspringst. Mach den Zug im Kopf, dann schau noch einmal als Gegner.</p>
+<ul>
+<li><b>Steht die gezogene Figur sicher?</b> Gedeckt oder nicht angegriffen?</li>
+<li><b>Hängt jetzt etwas anderes?</b> Habe ich eine Figur ungedeckt gelassen oder einen Verteidiger weggezogen?</li>
+<li><b>Habe ich eine Linie geöffnet?</b> Greift er jetzt auf meinen König oder meine Dame durch?</li>
+<li><b>Hat er ein Schach, einen Schlag oder eine Gabel?</b> Nochmal alle seine Möglichkeiten prüfen.</li>
+<li><b>Hat sich die Bedrohung aus Frage 1 erledigt?</b> Wenn nicht, ist der Zug keine Lösung.</li>
+</ul>
+</section>
+
+<div class="grid">
+<section class="card">
+<h3>Figurenwerte</h3>
+<table>
+<tr><td>Bauer</td><td>1</td></tr>
+<tr><td>Springer</td><td>3</td></tr>
+<tr><td>Läufer</td><td>3</td></tr>
+<tr><td>Turm</td><td>5</td></tr>
+<tr><td>Dame</td><td>9</td></tr>
+</table>
+<p class="small">Der König hat keinen Wert, er darf nie verloren gehen.</p>
+</section>
+
+<section class="card">
+<h3>Abtauschregel</h3>
+<p>Zähle auf einem Feld die Angreifer und die Verteidiger. Dann:</p>
+<p>1. Schlag zuerst mit der <b>billigsten</b> Figur.<br>
+2. Prüfe nach jedem Schlag, ob er sich noch lohnt.<br>
+3. Hör auf, sobald du verlieren würdest.</p>
+<div class="rule">Billigere Figur greift teurere an: meistens gewinnbringend, auch wenn sie gedeckt ist.</div>
+</section>
+
+<section class="card">
+<h3>Taktikmuster</h3>
+<p><b>Gabel:</b> Eine Figur greift zwei an.</p>
+<p><b>Fesselung:</b> Die gefesselte Figur darf nicht ziehen, weil dahinter etwas Wertvolleres steht.</p>
+<p><b>Spieß:</b> Die wertvolle Figur muss weichen, die dahinter fällt.</p>
+<p><b>Abzug:</b> Eine Figur zieht weg und gibt eine Linie frei, oft mit Schach.</p>
+</section>
+
+<section class="card">
+<h3>Bauernschwächen</h3>
+<p><b>Isoliert:</b> Keine Nachbarbauern auf den Nachbarlinien.</p>
+<p><b>Doppelt:</b> Zwei Bauern auf einer Linie.</p>
+<p><b>Rückständig:</b> Nachbarn sind weiter vorn, das Feld davor ist schwach.</p>
+<p><b>Freibauer:</b> Kein gegnerischer Bauer kann ihn aufhalten. Ein Trumpf.</p>
+</section>
+
+<section class="card">
+<h3>Der Plan in vier Schritten</h3>
+<p>1. <b>Schwäche finden</b><br>2. <b>Ziel festlegen</b><br>3. <b>Figuren hinführen</b>, ohne dass ein Bauer sie vertreibt<br>4. <b>Gegenspiel prüfen:</b> Bin ich schneller als er?</p>
+<p class="small">Gegen einen isolierten Bauern tauscht man Figuren.</p>
+</section>
+
+<section class="card">
+<h3>Nach der Partie</h3>
+<p>Schau dir die Züge an, bei denen du eine Figur verloren hast. Welche der vier Fragen hast du übersprungen? Das ist deine Übung für die nächste Partie.</p>
+</section>
+</div>
+</main>
+<script>
+document.querySelectorAll('li').forEach(l=>l.onclick=()=>l.classList.toggle('on'));
+document.getElementById('reset').onclick=()=>document.querySelectorAll('li.on').forEach(l=>l.classList.remove('on'));
+</script>
+</body>
+</html>

@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schachcoach Mittelspiel</title>
+<meta name="claude:search" content="Interaktiver Schachtrainer auf Deutsch für das Mittelspiel. Lektionen zu hängenden Figuren, Abtauschfolgen, Taktik (Gabel, Fesselung, Spieß, Abzug) und Positionsspiel (Aktivität, offene Linien, Bauernstruktur) und Planen (Schwächen angreifen) mit Brett, animierten Erklärungen, Röntgenblick für Feldkontrolle und Übungen mit Hinweisen und Widerlegungen. Chess coach, tactics trainer.">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<style>
+:root{ /* Layout: Brett links, Coach rechts; am Handy gestapelt */
+  --bg:#eef0ec; --panel:#fbfcfa; --ink:#1d2923; --muted:#5d6c63; --accent:#1f6b4f; --line:#d5dbd3;
+  --sq-l:#e4e6d8; --sq-d:#7d9484; --good:#1e8a4c; --bad:#c03a2b; --hint:#e0a100; --on-accent:#fff;
+  --display:'Alegreya',Georgia,serif; --body:'Alegreya Sans',system-ui,sans-serif; color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121813; --panel:#1b241d; --ink:#e6ebe3; --muted:#9aaa9e; --accent:#5cbf93; --line:#313d33;
+  --sq-l:#b9c0ae; --sq-d:#5c7363; --good:#4fc17e; --bad:#ef6b5c; --hint:#f0b822; --on-accent:#0d1a12; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121813; --panel:#1b241d; --ink:#e6ebe3; --muted:#9aaa9e; --accent:#5cbf93; --line:#313d33;
+  --sq-l:#b9c0ae; --sq-d:#5c7363; --good:#4fc17e; --bad:#ef6b5c; --hint:#f0b822; --on-accent:#0d1a12; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 var(--body)}
+.wrap{max-width:1060px;margin:0 auto;padding:18px 16px 40px}
+h1,h2{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:34px} h2{font-size:26px}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 15px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--accent)} button:focus-visible,.sq:focus-visible{outline:3px solid var(--hint);outline-offset:1px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+button.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+#home{max-width:620px;margin:0 auto;display:flex;flex-direction:column;gap:12px;padding-top:24px}
+#home p{margin:0 0 8px;color:var(--muted)}
+.lvl{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;text-align:left;padding:14px}
+.lvl b{font:700 28px var(--display);color:var(--accent);text-align:center}
+.lvl small{display:block;color:var(--muted)}
+#lesson{display:grid;grid-template-columns:minmax(0,560px) minmax(280px,1fr);gap:28px;align-items:start}
+[hidden]{display:none!important}
+#boardbox{position:relative;width:100%;aspect-ratio:1;container-type:inline-size;border-radius:6px;overflow:hidden;box-shadow:0 2px 14px #0002}
+#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;height:100%}
+.sq{position:relative;border:0;border-radius:0;padding:0;min-height:0;min-width:0;background:var(--sq-l);display:grid;place-items:center;touch-action:manipulation}
+.sq.d{background:var(--sq-d)}
+.sq::before{content:"";position:absolute;inset:0;pointer-events:none}
+.sq.me::before{background:#1976d255}.sq.them::before{background:#e5393555}.sq.both::before{background:#8e44ad55}
+.sq.last::before{background:#e0a10040}
+.sq.sel::before{background:#e0a10088}
+.sq.mark::before{box-shadow:inset 0 0 0 4px var(--hint);background:#e0a10040}
+.sq.ok::before{box-shadow:inset 0 0 0 4px #1e8a4c;background:#1e8a4c55}
+.sq.no::before{box-shadow:inset 0 0 0 4px #c03a2b;background:#c03a2b55}
+.sq.can::after{content:"";position:absolute;width:26%;height:26%;border-radius:50%;background:#0003}
+.pc{position:relative;font:10.2cqw/1 'Noto Sans Symbols 2','Apple Symbols','Segoe UI Symbol',sans-serif;pointer-events:none;user-select:none}
+.pc.w{color:#fff;-webkit-text-stroke:.28cqw #16201a;filter:drop-shadow(0 1px 1px #0006)}
+.pc.b{color:#14191a;-webkit-text-stroke:.14cqw #e9ede6}
+.co{position:absolute;font:700 2.3cqw var(--body);color:#1d2923;opacity:.65;pointer-events:none}
+.co.f{right:3%;bottom:0}.co.r{left:4%;top:1%}
+#arrows{position:absolute;inset:0;pointer-events:none}
+#panel{display:flex;flex-direction:column;gap:16px}
+#phases{display:flex;gap:6px;flex-wrap:wrap}
+#phases button{padding:6px 10px;min-height:38px;font-size:16px}
+#prog{display:flex;gap:5px}
+#prog i{height:6px;flex:1;border-radius:3px;background:var(--line)}
+#prog i.done{background:var(--good)} #prog i.cur{background:var(--hint)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.card p{margin:0;max-width:60ch}
+.kick{color:var(--muted);font-size:16px}
+#bal{font-variant-numeric:tabular-nums;background:var(--bg);border-radius:8px;padding:8px 12px}
+#bal b{font-size:22px}
+#fb:empty{display:none}
+#fb{border-left:4px solid var(--line);padding:4px 0 4px 12px}
+#fb.good{border-color:var(--good)} #fb.bad{border-color:var(--bad)} #fb.tip{border-color:var(--hint)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+#tools{align-self:flex-start}
+.sq.tint::before{background:#e0a10040}.sq.tint2::before{background:#1976d244;box-shadow:inset 0 0 0 2px #1976d2aa}
+.badge{position:absolute;right:3%;top:3%;font:700 2.7cqw/1 var(--body);padding:.5cqw .9cqw;border-radius:1.2cqw;background:#fffe;color:#1d2923;border:.35cqw solid;pointer-events:none}
+.badge.lo{border-color:#c03a2b}.badge.mid{border-color:#e0a100}.badge.hi{border-color:#1e8a4c}
+.ring{position:absolute;inset:5%;border:.8cqw solid;border-radius:50%;pointer-events:none}
+.ring.iso{border-color:#c03a2b}.ring.dbl{border-color:#e08a00}.ring.pas{border-color:#1e8a4c}.ring.bwd{border-color:#8e44ad}
+.legend{font-size:15px;color:var(--muted)}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.top h2{font-size:22px}
+@media (max-width:860px){#lesson{grid-template-columns:minmax(0,1fr);gap:14px;max-width:560px;margin:0 auto}.wrap{padding-top:10px}.top{margin-bottom:10px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#356b52">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Schachcoach">
+<link rel="apple-touch-icon" href="/icons/icon-180.png">
+<link rel="icon" href="/icons/icon-192.png">
+</head>
+<body>
+<div class="wrap">
+<div id="home">
+  <h1>Schachcoach: Mittelspiel</h1>
+  <p>Fünf Level, die aufeinander aufbauen. Vor jedem Zug vier Fragen: Was droht mir? Was kann ich gewinnen? Was verbessere ich? Ist mein Zug sicher?</p>
+  <button class="lvl" id="l1"><b>1</b><span>Sehen: Hängende Figuren<small id="l1s">Etwa 25 Minuten</small></span><span>→</span></button>
+  <button class="lvl" id="l2"><b>2</b><span>Rechnen: Abtauschfolgen<small id="l2s">Etwa 25 Minuten</small></span><span>→</span></button>
+  <button class="lvl" id="l3"><b>3</b><span>Taktik: Gabel, Fesselung, Spieß<small id="l3s">Etwa 30 Minuten</small></span><span>→</span></button>
+  <button class="lvl" id="l4"><b>4</b><span>Position: Aktivität, Linien, Struktur<small id="l4s">Etwa 30 Minuten</small></span><span>→</span></button>
+  <button class="lvl" id="l5"><b>5</b><span>Planen: Schwächen angreifen<small id="l5s">Etwa 30 Minuten</small></span><span>→</span></button>
+  <a class="lvl" href="/spickzettel/" style="text-decoration:none;color:inherit"><b>✓</b><span>Spickzettel: Vor jedem Zug<small>Die vier Fragen zum Nachschlagen</small></span><span>→</span></a>
+</div>
+<div id="game" hidden>
+  <div class="top"><button id="back">← Übersicht</button><h2 id="lt">Hängende Figuren</h2></div>
+  <div id="lesson">
+    <div id="boardbox"><div id="board"></div><svg id="arrows" viewBox="0 0 8 8"></svg></div>
+    <div id="panel">
+      <div id="phases"></div>
+      <div id="prog"></div>
+      <div class="card">
+        <div class="kick" id="kick"></div>
+        <h2 id="title"></h2>
+        <p id="text"></p>
+        <p id="fb" aria-live="polite"></p>
+        <p id="bal" aria-live="polite" hidden></p>
+        <div class="row" id="btns"></div>
+      </div>
+      <div class="row" id="tools"><button id="xray" aria-pressed="false">Röntgenblick</button><button id="ovm" aria-pressed="false" hidden>Aktivität</button><button id="ovs" aria-pressed="false" hidden>Struktur</button></div>
+      <div class="legend" id="legend2" hidden></div>
+      <div class="legend" id="legend" hidden>Blau: Felder, die du angreifst. Rot: Felder, die dein Gegner angreift. Lila: beide.</div>
+    </div>
+  </div>
+</div>
+</div>
+<script>
+/*ENGINE*/
+const VAL={p:1,n:3,b:3,r:5,q:9,k:0};
+const sq=s=>(8-+s[1])*8+s.charCodeAt(0)-97, nm=i=>'abcdefgh'[i%8]+(8-(i>>3));
+const col=p=>p===p.toUpperCase()?'w':'b', opp=c=>c==='w'?'b':'w';
+function start(){return {b:[...'rnbqkbnrpppppppp'+'.'.repeat(32)+'PPPPPPPPRNBQKBNR'],t:'w',c:'KQkq',e:-1}}
+const CASTLE={K:[60,63,'K','R'],Q:[60,56,'K','R'],k:[4,7,'k','r'],q:[4,0,'k','r']};
+function make(s,f,t){const b=s.b.slice(),p=b[f];b[t]=p;b[f]='.';let e=-1;
+  if(p.toLowerCase()==='p'){if(t===s.e)b[p==='P'?t+8:t-8]='.';if(Math.abs(t-f)===16)e=(f+t)/2}
+  if(p.toLowerCase()==='k'&&Math.abs(t-f)===2){const r=t>f?f+3:f-4;b[(f+t)/2]=b[r];b[r]='.'}
+  if(p==='P'&&t<8)b[t]='Q'; if(p==='p'&&t>55)b[t]='q';
+  return {b,t:opp(s.t),e,c:[...s.c].filter(x=>!CASTLE[x].slice(0,2).some(q=>q===f||q===t)).join('')}}
+function fromFen(f,t){return {b:[...f.replace(/\//g,'').replace(/\d/g,d=>'.'.repeat(d))],t,c:'',e:-1}}
+function fromMoves(str){let s=start(),ms=str.split(' ');if(str.startsWith('F:')){s=fromFen(ms[0].slice(2),ms[1]);s.c=Object.keys(CASTLE).filter(x=>{const[k,r,K,R]=CASTLE[x];return s.b[k]===K&&s.b[r]===R}).join('');ms=ms.slice(2)}for(const m of ms)s=make(s,sq(m.slice(0,2)),sq(m.slice(2,4)));return s}
+const D={n:[[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]],b:[[1,1],[1,-1],[-1,1],[-1,-1]],r:[[1,0],[-1,0],[0,1],[0,-1]]};
+D.q=D.k=D.b.concat(D.r);
+function attacksFrom(b,i){const p=b[i],k=p.toLowerCase(),x=i%8,y=i>>3,o=[];
+  if(k==='p'){const dy=col(p)==='w'?-1:1;for(const dx of[-1,1])if(x+dx>=0&&x+dx<8&&y+dy>=0&&y+dy<8)o.push((y+dy)*8+x+dx);return o}
+  for(const[dx,dy]of D[k]){let a=x+dx,c=y+dy;while(a>=0&&a<8&&c>=0&&c<8){o.push(c*8+a);if(k==='n'||k==='k'||b[c*8+a]!=='.')break;a+=dx;c+=dy}}
+  return o}
+function attackers(b,t,c){const o=[];for(let i=0;i<64;i++)if(b[i]!=='.'&&col(b[i])===c&&attacksFrom(b,i).includes(t))o.push(i);return o}
+const KN=[[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]];
+function isAtt(b,t,c){const x=t%8,y=t>>3,w=c==='w',py=w?y+1:y-1,P=w?'P':'p',N=w?'N':'n',K=w?'K':'k',Q=w?'Q':'q',R=w?'R':'r',B=w?'B':'b';
+  if(py>=0&&py<8){if(x>0&&b[py*8+x-1]===P)return true;if(x<7&&b[py*8+x+1]===P)return true}
+  for(const[dx,dy]of KN){const a=x+dx,e=y+dy;if(a>=0&&a<8&&e>=0&&e<8&&b[e*8+a]===N)return true}
+  for(const[dx,dy]of D.q){let a=x+dx,e=y+dy,f=true;while(a>=0&&a<8&&e>=0&&e<8){const p=b[e*8+a];if(p!=='.'){if(p===Q||(dx&&dy?p===B:p===R)||(f&&p===K))return true;break}f=false;a+=dx;e+=dy}}
+  return false}
+function inCheck(b,c){return isAtt(b,b.indexOf(c==='w'?'K':'k'),opp(c))}
+function legal(s){const o=[],b=s.b;for(let i=0;i<64;i++){const p=b[i];if(p==='.'||col(p)!==s.t)continue;
+  let ts;if(p.toLowerCase()==='p'){const d=s.t==='w'?-8:8,h=s.t==='w'?6:1;ts=attacksFrom(b,i).filter(t=>(b[t]!=='.'&&col(b[t])!==s.t)||t===s.e);
+    if(b[i+d]==='.'){ts.push(i+d);if((i>>3)===h&&b[i+2*d]==='.')ts.push(i+2*d)}}
+  else ts=attacksFrom(b,i).filter(t=>b[t]==='.'||col(b[t])!==s.t);
+  for(const t of ts)if(!inCheck(make(s,i,t).b,s.t))o.push([i,t])}
+  for(const x of s.c){const[k,r,K,R]=CASTLE[x];if(col(K)!==s.t||b[k]!==K||b[r]!==R)continue;
+    const d=r>k?1:-1;let free=true;for(let q=k+d;q!==r;q+=d)if(b[q]!=='.')free=false;
+    if(free&&[k,k+d,k+2*d].every(q=>!isAtt(b,q,opp(s.t))))o.push([k,k+2*d])}
+  return o}
+function quiet(s,a,z,d){a=Math.max(a,0);if(a>=z||d===0)return a;
+  const c=legal(s).filter(m=>s.b[m[1]]!=='.');
+  for(const m of c){const g=VAL[s.b[m[1]].toLowerCase()],v=g-quiet(make(s,m[0],m[1]),g-z,g-a,d-1);if(v>a)a=v;if(a>=z)break}
+  return a}
+function judge(s,f,t){const g=s.b[t]==='.'?0:VAL[s.b[t].toLowerCase()],n=make(s,f,t);
+  let best=0,reply=null;const ms=legal(n);
+  if(!ms.length)return {score:inCheck(n.b,n.t)?100:0,reply:null,gain:g};
+  for(const m of ms)if(n.b[m[1]]!=='.'){const h=VAL[n.b[m[1]].toLowerCase()],v=h-quiet(make(n,m[0],m[1]),-99,99,7);if(v>best){best=v;reply=m}}
+  return {score:g-best,reply,gain:g,loss:best}}
+function hanging(b,c){const o=[];for(let i=0;i<64;i++){const p=b[i];if(p==='.'||col(p)!==c||p.toLowerCase()==='k')continue;
+  if(attackers(b,i,opp(c)).length&&!attackers(b,i,c).length)o.push(i)}return o}
+function see(s,t){let best={v:0,line:[]};
+  const ms=legal(s).filter(m=>m[1]===t&&s.b[t]!=='.').sort((a,b)=>(VAL[s.b[a[0]].toLowerCase()]||99)-(VAL[s.b[b[0]].toLowerCase()]||99));
+  for(const m of ms){const r=see(make(s,...m),t),v=VAL[s.b[t].toLowerCase()]-r.v;if(v>best.v||(v===best.v&&!best.line.length))best={v,line:[m,...r.line]}}
+  return best}
+function exchange(s,f,t){const r=see(make(s,f,t),t);return {net:VAL[s.b[t].toLowerCase()]-r.v,line:[[f,t],...r.line]}}
+
+const MATE=1000;
+function mat(b,c){let v=0;for(const p of b)if(p!=='.')v+=(col(p)===c?1:-1)*VAL[p.toLowerCase()];return v}
+function order(s,ms){return ms.map(m=>[m,(s.b[m[1]]!=='.'?10*VAL[s.b[m[1]].toLowerCase()]-VAL[s.b[m[0]].toLowerCase()]:0)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
+function qs(s,a,z){const v=mat(s.b,s.t);if(v>=z)return v;if(v>a)a=v;
+  for(const m of order(s,legal(s).filter(m=>s.b[m[1]]!=='.'||m[1]===s.e))){const r=-qs(make(s,...m),-z,-a);if(r>=z)return r;if(r>a)a=r}return a}
+function nega(s,d,a,z,ply){const ms=legal(s);if(!ms.length)return inCheck(s.b,s.t)?-MATE+ply:0;if(d===0)return qs(s,a,z);
+  let best=-99999;for(const m of order(s,ms)){const r=-nega(make(s,...m),d-1,-z,-a,ply+1);if(r>best)best=r;if(r>a)a=r;if(a>=z)break}return best}
+function solve(s,d){return legal(s).map(m=>[m,-nega(make(s,...m),d-1,-99999,99999,1)]).sort((a,b)=>b[1]-a[1])}
+function pv(s,m,n,d){const o=[m];s=make(s,...m);for(let i=1;i<n;i++){const r=solve(s,d);if(!r.length)break;o.push(r[0][0]);s=make(s,...r[0][0])}return o}
+
+const isP=(b,i,c)=>b[i]===(c==='w'?'P':'p');
+function pawnsOf(b,c){const o=[];for(let i=0;i<64;i++)if(isP(b,i,c))o.push(i);return o}
+function mobility(b,i){const p=b[i],c=col(p);return attacksFrom(b,i).filter(t=>b[t]==='.'||col(b[t])!==c).length}
+function passed(b,i){const c=col(b[i]),x=i%8,y=i>>3,e=opp(c);for(const q of pawnsOf(b,e)){const qx=q%8,qy=q>>3;if(Math.abs(qx-x)<=1&&(c==='w'?qy<y:qy>y))return false}return true}
+function isolated(b,i){const c=col(b[i]),x=i%8;return !pawnsOf(b,c).some(q=>Math.abs(q%8-x)===1)}
+function doubled(b,i){const c=col(b[i]),x=i%8;return pawnsOf(b,c).some(q=>q!==i&&q%8===x)}
+function backward(b,i){const c=col(b[i]),x=i%8,y=i>>3,d=c==='w'?-1:1;if(isolated(b,i))return false;
+  if(pawnsOf(b,c).some(q=>Math.abs(q%8-x)===1&&(c==='w'?(q>>3)>=y:(q>>3)<=y)))return false;
+  const sy=y+d;if(sy<0||sy>7)return false;const e=opp(c);return [-1,1].some(dx=>x+dx>=0&&x+dx<8&&isP(b,(sy+(c==='w'?-1:1))*8+x+dx,e))}
+function outposts(b,c){const o=[];const e=opp(c);for(let i=0;i<64;i++){if(b[i]!=='.')continue;const x=i%8,y=i>>3,r=8-y;if(c==='w'?(r<4||r>6):(r>5||r<3))continue;
+  const own=c==='w'?y+1:y-1;if(own<0||own>7)continue;
+  const prot=[-1,1].some(dx=>x+dx>=0&&x+dx<8&&isP(b,own*8+x+dx,c));if(!prot)continue;
+  const att=pawnsOf(b,e).some(q=>Math.abs(q%8-x)===1&&(c==='w'?(q>>3)<y:(q>>3)>y));if(!att)o.push(i)}return o}
+function fileState(b,x,c){let own=0,en=0;for(let y=0;y<8;y++){const p=b[y*8+x];if(p==='P'||p==='p'){if(col(p)===c)own++;else en++}}return own+en===0?'open':own===0?'half':'closed'}
+
+function act(b,c){let v=0;for(let i=0;i<64;i++)if(b[i]!=='.'&&col(b[i])===c&&!'pk'.includes(b[i].toLowerCase()))v+=mobility(b,i);return v}
+function isWeak(b,i){return isolated(b,i)||doubled(b,i)||backward(b,i)}
+function weakCount(b,c){return pawnsOf(b,c).filter(i=>isWeak(b,i)).length}
+const DEL={n:'S',b:'L',r:'T',q:'D',k:'K',p:''};
+function san(s,f,t){const p=s.b[f].toLowerCase();return DEL[p]+(s.b[t]!=='.'||(p==='p'&&t===s.e)?(p==='p'?'abcdefgh'[f%8]:'')+'x':'')+nm(t)}
+function markTargets(s,p){const b=s.b,[n,c]=p.split(':'),cs=!c||c==='both'?['w','b']:[c];let keys=[],kind='piece';
+  if(n==='worst'){const ps=[];for(let i=0;i<64;i++)if(b[i]!=='.'&&col(b[i])===c&&!'pk'.includes(b[i].toLowerCase()))ps.push([i,mobility(b,i)]);const m=Math.min(...ps.map(x=>x[1]));keys=ps.filter(x=>x[1]===m).map(x=>x[0])}
+  else if(n==='outpost'){kind='square';for(const q of cs)keys.push(...outposts(b,q))}
+  else if(n==='files'){kind='file';for(let x=0;x<8;x++)if(fileState(b,x,c)!=='closed')keys.push(x)}
+  else{const fn={passed,isolated,doubled,backward,weak:isWeak}[n];for(const q of cs)for(const i of pawnsOf(b,q))if(fn(b,i))keys.push(i)}
+  return {keys,kind}}
+
+const DEN={n:'Springer',b:'Läufer',r:'Turm',q:'Dame'};
+function bfs(b0,from,to){const b=b0.slice(),p=b[from],e=opp(col(p));b[from]='.';
+  const bad=(bb,i)=>pawnsOf(bb,e).some(q=>attacksFrom(bb,q).includes(i));
+  const seen=new Map([[from,0]]);let q=[from];while(q.length){const n=[];for(const i of q){const bb=b.slice();bb[i]=p;for(const t of attacksFrom(bb,i)){if(seen.has(t)||bb[t]!=='.'||bad(bb,t))continue;seen.set(t,seen.get(i)+1);n.push(t)}}q=n}
+  return seen.get(to)}
+function profile(s){const b=s.b,o=[];
+  for(const c of['w','b']){const N=c==='w'?'Weiß':'Schwarz',ps=[];for(let i=0;i<64;i++)if(b[i]!=='.'&&col(b[i])===c&&!'pk'.includes(b[i].toLowerCase()))ps.push([i,mobility(b,i)]);
+    const m=Math.min(...ps.map(x=>x[1])),w=ps.filter(x=>x[1]===m).map(x=>DEN[b[x[0]].toLowerCase()]+' '+nm(x[0])).join(', ');
+    const wk=pawnsOf(b,c).filter(i=>isWeak(b,i)).map(i=>nm(i)+' ('+[isolated(b,i)&&'isoliert',doubled(b,i)&&'doppelt',backward(b,i)&&'rückständig'].filter(Boolean).join(', ')+')').join(', ')||'keine';
+    const pa=pawnsOf(b,c).filter(i=>passed(b,i)).map(nm).join(', ')||'keine',op=outposts(b,c).map(nm).join(', ')||'keine';
+    o.push(N+': schlechteste Figur '+w+' ('+m+' Felder). Schwache Bauern: '+wk+'. Freibauern: '+pa+'. Außenposten: '+op+'.')}
+  const fl=[];for(let x=0;x<8;x++){const a=fileState(b,x,'w'),z=fileState(b,x,'b');if(a==='open')fl.push('offen: '+'abcdefgh'[x]);else{if(a==='half')fl.push('halboffen für Weiß: '+'abcdefgh'[x]);if(z==='half')fl.push('halboffen für Schwarz: '+'abcdefgh'[x])}}
+  o.push('Linien: '+(fl.join('; ')||'alle geschlossen')+'.');return o}
+/*END*/
+const IT='e2e4 e7e5 g1f3 b8c6 f1c4';
+let T;
+const PH=['Entdecken','Verstehen','Üben','Anwenden','Schwer'];
+const T1=[[
+ {k:'take',m:'d2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 g1f3 e8g8 f1e2 c8g4 e1g1 f6e4',t:'Hier ist etwas umsonst',x:'Du hast Weiß. Schwarz hat gerade einen Fehler gemacht. Probier es, bevor ich irgendetwas erkläre: Tippe eine Figur an, dann das Zielfeld.',h:['Schau ins Zentrum.','Einer deiner Springer kann etwas tun.'],ok:'Genau. Der Springer auf e4 war angegriffen und von niemandem gedeckt. Du gewinnst eine ganze Figur. So etwas nennt man eine hängende Figur.'}
+],[
+ {k:'show',m:'e2e4 e7e5 g1f3 b8c6',at:'e5',t:'Angegriffen und gedeckt',x:'Der weiße Springer greift den Bauern e5 an (roter Pfeil). Der schwarze Springer deckt ihn (grüner Pfeil). Schlägt Weiß, schlägt Schwarz zurück. Dieser Bauer hängt nicht.'},
+ {k:'show',m:'e2e4 e7e5 g1f3 f8c5',at:'e5',t:'Angegriffen und ungedeckt',x:'Gleicher Angriff, aber kein grüner Pfeil: Niemand kann zurückschlagen. Dieser Bauer hängt. Weiß nimmt ihn umsonst.'},
+ {k:'show',m:'e2e4 e7e5 f1c4',at:'c4',t:'Ungedeckt, aber nicht angegriffen',x:'Der Läufer auf c4 hat keinen Verteidiger. Noch passiert nichts, weil ihn auch niemand angreift. Solche Figuren heißen lose. Sie sind die Kandidaten, die in zwei Zügen hängen. Merk sie dir.'},
+ {k:'show',m:'d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 f6e4',at:'g5',t:'Der Scan nach jedem Gegnerzug',x:'Schwarz hat gerade Se4 gespielt und greift damit deinen Läufer auf g5 an. Stell dir nach jedem Zug des Gegners drei Fragen: 1. Was greift die gezogene Figur jetzt an? 2. Welche Linien hat sie geöffnet? 3. Was deckt sie nicht mehr? Das dauert fünf Sekunden und verhindert die meisten Einsteller.'}
+],[
+ {k:'find',m:'d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 f6e4',t:'Was hängt?',x:'Tippe jede Figur an, die hängt, egal welche Farbe. Dann auf Prüfen.',h:['Es ist genau eine Figur.','Sie ist weiß.']},
+ {k:'find',m:'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5 b1c3 d7d6 c3a4 c8g4 a4c5',t:'Auf beiden Seiten',x:'Du hast Schwarz. Weiß hat gerade deinen Läufer genommen. Finde alles, was jetzt hängt.',h:['Es sind zwei Figuren, eine pro Farbe.','Vergiss die Bauern nicht. Was greift der neue Springer alles an?']},
+ {k:'find',m:'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f6e4',t:'Genau hinsehen',x:'Finde alles, was hängt. Sei nicht zu gierig.',h:['Prüfe jeden Angriff: Gibt es wirklich keinen Verteidiger?','Vielleicht hängt gar nichts.']},
+ {k:'find',m:'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 h7h6 e1g1 f8c5 c2c3 c6a5 b2b4',t:'Chaos',x:'Du hast Schwarz, und Weiß hat gerade b4 gespielt. Finde alle hängenden Figuren.',h:['Es sind drei.','Ein Bauer greift zwei Figuren an. Und der Springer, der e5 gedeckt hat, ist weggezogen.']},
+ {k:'take',m:'e2e4 e7e5 g1f3 d7d6 f1c4 h7h6 b1c3 d8g5',t:'Nimm das Geschenk',x:'Du hast Weiß. Schwarz hat gerade die Dame gezogen.',h:['Wer greift g5 an?','Dein Springer auf f3.'],ok:'Dame gewonnen. Frage 1 vom Scan: Wo ist die gezogene Figur gelandet, und kann ich sie einfach schlagen?'},
+ {k:'take',m:IT+' f8c5 c2c3 g8f6 d2d3 c6a5',t:'Was deckt er nicht mehr?',x:'Du hast Weiß. Schwarz hat gerade den Springer von c6 nach a5 gezogen.',h:['Frage 3 vom Scan.','Was hat der Springer auf c6 vorher gedeckt?'],ok:'Richtig. Der Springer war der einzige Verteidiger von e5. Auch ein Bauer umsonst ist viel wert.'},
+ {k:'safe',m:'e2e4 e7e5 g1f3 d7d6 f1c4 f8e7',mv:'f3g5',t:'Ist der Zug sicher?',x:'Du willst den Springer nach g5 ziehen und f7 angreifen (gelber Pfeil). Ist das sicher?',h:['Wer kann auf g5 schlagen?','Verfolge die Diagonale des Läufers e7.'],ok:'Der Läufer e7 schlägt g5, und du kannst nicht zurückschlagen. Dein Läufer c1 ist durch den eigenen Bauern d2 blockiert.'},
+ {k:'safe',m:IT+' g8f6',mv:'f3g5',t:'Und jetzt?',x:'Wieder Springer nach g5, ähnliche Stellung. Ist das sicher?',h:['Kann die schwarze Dame nach g5 schauen?','Was steht auf f6 im Weg?'],ok:'Sicher. Nichts kann auf g5 schlagen, weil der Springer f6 der Dame die Diagonale verstellt. Derselbe Zug kann gut oder schlecht sein. Deshalb prüfst du jedes Mal.'},
+ {k:'safe',m:'e2e4 d7d5 e4d5 d8d5 b1c3 d5a5 d2d4 g8f6 g1f3 c8g4 f1c4 b8c6 c1d2 c6d4',mv:'f3d4',t:'Zu schön, um wahr zu sein?',x:'Schwarz hat einen Springer nach d4 gestellt. Du willst ihn mit deinem Springer schlagen. Ist das sicher?',h:['Frage 2 vom Scan, diesmal für deinen eigenen Zug: Welche Linie öffnest du?','Was steht hinter deinem Springer f3?'],ok:'Dein Springer stand zwischen dem Läufer g4 und deiner Dame. Ziehst du ihn weg, fällt die Dame. Das ist eine Fesselung, mehr dazu in Level 3.'},
+ {k:'save',m:'e2e4 e7e6 d2d4 d7d5 b1c3 g8f6 c1g5 f8e7 e4e5 f6e4',t:'Rette deine Figur',x:'Du hast Weiß, und etwas von dir hängt. Finde einen Zug, nach dem du kein Material verlierst. Es gibt mehrere.',h:['Schau auf deinen Läufer g5.','Du kannst wegziehen, decken oder abtauschen.'],ok:'Gelöst. Du hast immer mehrere Werkzeuge: wegziehen, decken, abtauschen oder den Angreifer schlagen.'},
+ {k:'save',m:IT+' f8c5 d2d3 d8f6 b1c3 g8e7 c3d5',t:'Zwei Probleme auf einmal',x:'Du hast Schwarz. Weiß hat gerade Sd5 gespielt. Finde heraus, was alles angegriffen ist, und dann einen Zug, der alles löst.',h:['Der Springer greift deine Dame an. Und noch etwas.','Er schaut auch auf c7. Gibt es einen Zug, der beides erledigt?'],ok:'Stark. Der erste Angriff ist oft laut, der zweite leise. Scanne immer zu Ende.'}
+],[
+ {k:'play',m:'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5 b1c3 d7d6 c3a4 c8g4 a4c5',t:'Dein Zug',x:'Ab jetzt sage ich dir nicht, was drin ist. Du hast Schwarz. Spiel einen guten Zug.',h:['Was hat Weiß gerade getan?','Kannst du etwas zurückholen?']},
+ {k:'play',m:'d2d4 g8f6 c2c4 e7e6 b1c3 f8b4 e2e3 e8g8 f1d3 d7d5 g1f3 f6e4',t:'Dein Zug',x:'Du hast Weiß. Spiel einen Zug, nach dem du kein Material verlierst.',h:['Was greift der Springer e4 an?','Wie viele Angreifer hat dein Springer c3?']},
+ {k:'play',m:'e2e4 d7d5 e4d5 d8d5 b1c3 d5a5 d2d4 g8f6 g1f3 c8g4 f1c4 b8c6 c1d2 c6d4',t:'Dein Zug',x:'Du hast Weiß. Diese Stellung kennst du vielleicht. Spiel einen Zug, der nichts verliert.',h:['Der offensichtliche Schlag ist nicht der beste.','Ein ruhiger Zug reicht.']},
+ {k:'play',m:'e2e4 e7e5 g1f3 b8c6 b1c3 g8f6 f1b5 c6d4 f3e5',t:'Dein Zug',x:'Letzte Aufgabe. Du hast Schwarz, Weiß hat gerade auf e5 einen Bauern genommen. Finde den besten Zug.',h:['Was hängt bei Weiß?','Dein Springer d4 kann etwas schlagen.']}
+],[
+ {k:'take',m:'F:r1bq1rk1/p1p2ppp/4p3/3n4/3P4/6P1/PPQ1PPBP/R1B1NRK1 b d5f6',t:'Ein harmloser Rückzug',x:'Du hast Weiß. Schwarz hat den Springer von d5 nach f6 zurückgezogen. Ab hier gibt es keinen Röntgenblick mehr.',h:['Frage 2 vom Scan: Welche Linie ist gerade aufgegangen?'],ok:'Ein Turm, quer über das ganze Brett. Der Springer hat die lange Diagonale deines Läufers g2 verstopft. Die Strafe lag sechs Felder vom Fehler entfernt.'},
+ {k:'find',m:'e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5 f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 c1g5 f6d7',t:'Volles Brett',x:'Du hast Weiß. Schwarz hat gerade Sd7 gespielt. Finde alles, was hängt, bei beiden Seiten.',h:['Zwei Figuren. Prüfe auch deine eigenen, und prüfe die langen Linien.']},
+ {k:'safe',m:'F:r2q1rk1/pp1nppbp/3p2p1/8/4P3/1N3P2/PPP3PP/2R2RK1 w',mv:'c1c3',t:'Turm aktivieren',x:'Du willst deinen Turm nach c3 bringen. Ist das sicher?',h:['Geh von c3 aus alle vier Diagonalen bis zum Brettrand ab.'],ok:'Der Läufer g7 sieht über f6, e5 und d4 bis nach c3. Du schlägst zwar zurück, verlierst aber Turm gegen Läufer. Bevor du eine Figur abstellst, geh von ihrem Zielfeld aus die Linien rückwärts ab.'},
+ {k:'take',m:'F:r1bk3r/ppp2ppp/2np4/8/2B1P3/5N2/PPP2PPP/3R2K1 b c6e5',t:'Gedeckt. Oder?',x:'Du hast Weiß. Schwarz hat den Springer nach e5 gestellt, und der Bauer d6 deckt ihn.',h:['Dürfte der Bauer d6 wirklich zurückschlagen? Schau, wer auf der d-Linie steht.'],ok:'Der Bauer d6 darf nicht schlagen, sonst stünde sein König im Schach deines Turms. Ein gefesselter Verteidiger ist kein Verteidiger.'},
+ {k:'safe',m:'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5 d4b3 c8e6 f2f3 f8e7 d1d2 e8g8 e1c1 b8d7',mv:'c3d5',t:'Mitten hinein',x:'Du willst den Springer nach d5 setzen, wo ihn gleich zwei schwarze Figuren angreifen. Verlierst du dadurch Material?',h:['Zähl zu Ende: Wer schlägt, wer schlägt zurück, und was kostet es?'],ok:'Sicher. Schwarz kann auf d5 abtauschen, gewinnt dabei aber nichts, weil du zurückschlägst. Angegriffen heißt noch lange nicht hängend.'},
+ {k:'save',m:'F:r1bq1rk1/pp3pbp/3p2p1/4n3/2P1P3/5P2/PR2B1PP/3Q1RK1 b e5d7',t:'Die stille Drohung',x:'Du hast Weiß. Schwarz hat Sd7 gespielt, und das sieht völlig harmlos aus. Finde einen Zug, nach dem du kein Material verlierst.',h:['Die gezogene Figur droht gar nichts. Eine andere schon.'],ok:'Das war ein Abzug: Der Springer geht aus dem Weg, und der Läufer g7 greift deinen Turm b2 an. Solche Drohungen übersieht man, weil man nur auf die gezogene Figur schaut.'},
+ {k:'safe',m:'F:5rk1/1p5r/p2p1np1/4p3/4P3/1QN2P2/PPP3PP/2KR4 w',mv:'b3b7',t:'Ein Bauer umsonst',x:'Der Bauer b7 sieht frei aus. Du willst ihn mit der Dame nehmen. Ist das sicher?',h:['Diagonalen und Linien hast du geprüft. Und die Reihe?'],ok:'Der Turm h7 deckt b7 die ganze siebte Reihe entlang. Du hättest die Dame für einen Bauern gegeben. Waagerechte Deckung wird am häufigsten übersehen.'},
+ {k:'play',m:'F:r1bq1rk1/p1p2ppp/4p3/6B1/3P4/6P1/PPQ1PPBP/R3NRK1 b f7f6',t:'Du wirst angegriffen',x:'Du hast Weiß. Schwarz hat f6 gespielt und greift deinen Läufer an. Finde den besten Zug.',h:['Bevor du den Läufer rettest: Frage 2 aus den vier Fragen. Was kannst du gewinnen?'],ok:'Genau. Der Turm a8 hing die ganze Zeit. Du gibst einen Läufer und bekommst einen Turm. Wer nur auf die Drohung reagiert, verpasst das.'},
+ {k:'find',m:'d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8 g1f3 b8d7 a1c1 c7c6 f1d3 d5c4 d3c4 f6d5 g5e7 d8e7 e1g1 e7a3',t:'Damenausflug',x:'Du hast Weiß. Die schwarze Dame ist gerade nach a3 gegangen. Finde alles, was hängt.',h:['Es hängt auf beiden Seiten etwas. Und eines davon ist sehr viel wert.']}
+]];
+const T2=[[
+ {k:'worth',m:'F:6k1/pp3ppp/2p5/3p4/8/2N5/PP3PPP/3R2K1 w',mv:'c3d5',t:'Zwei gegen einen',x:'Du hast Weiß. Der Bauer d5 ist einmal gedeckt, aber du greifst ihn zweimal an: mit Springer und Turm. Lohnt es sich, mit dem Springer zu schlagen? Entscheide, bevor ich etwas erkläre.',h:['Spiel es im Kopf durch: Du schlägst, er schlägt zurück, du schlägst wieder.','Schreib mit: +1, dann −3, dann +1.'],ok:'Du hast mehr Angreifer und verlierst trotzdem. Du gibst einen Springer (3) und bekommst zwei Bauern (2). Zählen allein reicht nicht.'}
+],[
+ {k:'walk',m:'e2e4 d7d5',line:'e4d5 d8d5',t:'Die Bilanz',x:'Jede Figur hat einen Preis: Bauer 1, Springer 3, Läufer 3, Turm 5, Dame 9. Beim Abtauschen führst du Buch: Was du schlägst, ist Plus. Was du verlierst, ist Minus. Spiel die Folge ab: ein Bauer für einen Bauern, am Ende steht 0.'},
+ {k:'walk',m:'F:6k1/pp3ppp/2n5/4p3/8/5N2/PP3PPP/4R1K1 w',line:'f3e5 c6e5 e1e5',t:'Schritt 1: Zählen',x:'Zwei Angreifer (Springer, Turm), ein Verteidiger (Springer). Hast du mindestens einen Angreifer mehr, kann sich der Schlag lohnen. Hier geht es auf. Schwarz würde deshalb besser gar nicht zurückschlagen.'},
+ {k:'walk',m:'F:6k1/pp3ppp/2p5/3p4/8/2N5/PP3PPP/3R2K1 w',line:'c3d5 c6d5 d1d5',t:'Schritt 2: Werte vergleichen',x:'Wieder zwei gegen einen. Aber der Verteidiger ist ein Bauer, und dein erster Angreifer ein Springer. Sobald du etwas Teures für etwas Billiges hergibst, holst du das oft nicht mehr auf. Faustregel: Mit dem billigsten Angreifer zuerst, und Vorsicht vor Bauern als Verteidiger.'},
+ {k:'walk',m:'F:4r1k1/pp3ppp/3p4/4n3/8/5N2/PP2QPPP/6K1 w',line:'f3e5 d6e5',t:'Schritt 3: Du darfst aufhören',x:'Springer gegen Springer, die Bilanz ist 0. Deine Dame könnte jetzt auch noch auf e5 schlagen, aber dort wartet der Turm e8. Niemand zwingt dich, eine Abtauschfolge zu Ende zu spielen. Frag vor jedem Schlag neu, ob er sich noch lohnt.'}
+],[
+ {k:'worth',m:'F:6k1/pp3ppp/5n2/3p4/8/2N2B2/PP3PPP/3R2K1 w',mv:'c3d5',t:'Lohnt sich das?',x:'Du hast Weiß und willst mit dem Springer auf d5 schlagen.',h:['Zähle: Wie viele greifen d5 an, wie viele decken?'],ok:'Drei Angreifer, ein Verteidiger. Schlägt Schwarz zurück, nimmst du wieder. Du gewinnst den Bauern.'},
+ {k:'worth',m:'F:6k1/pp3ppp/4p3/3p4/8/2N5/PP3PPP/3R2K1 w',mv:'c3d5',t:'Und das?',x:'Du hast Weiß. Wieder Springer nimmt d5.',h:['Wer schlägt zurück, und was ist diese Figur wert?'],ok:'Der Bauer e6 schlägt zurück. Du gibst 3 und bekommst höchstens 2.'},
+ {k:'worth',m:'F:3r2k1/pp3ppp/5n2/3n4/8/2N5/PP3PPP/3R2K1 w',mv:'c3d5',t:'Springer nimmt Springer',x:'Du hast Weiß. Auf d5 steht ein schwarzer Springer, zweimal gedeckt.',h:['Was passiert nach dem ersten Zurückschlagen? Musst du weitermachen?'],ok:'Springer für Springer, dann hörst du auf. Würdest du mit dem Turm weiterschlagen, nähme der Turm d8 deinen Turm.'},
+ {k:'take',m:'F:r5k1/pp3ppp/2p5/3n4/4P3/8/PP1Q1PPP/6K1 w',t:'Womit?',x:'Du hast Weiß. Du kannst den Springer d5 auf zwei Arten schlagen. Nur eine ist gut.',h:['Der Bauer c6 wird zurückschlagen. Welche deiner Figuren darf er bekommen?'],ok:'Billigster Angreifer zuerst. Mit dem Bauern gibst du 1 für 3. Mit der Dame hättest du 9 für 3 gegeben.'},
+ {k:'worth',m:'F:3q2k1/pp3ppp/5n2/3p4/8/1B3N2/PP3PPP/3R2K1 w',mv:'b3d5',t:'Läufer voraus',x:'Du hast Weiß und willst mit dem Läufer den Bauern d5 nehmen.',h:['Schwarz hat zwei Verteidiger. Einer steht weit hinten.'],ok:'Läufer für Bauer, und weiterschlagen hilft nicht, weil hinter dem Springer noch die Dame d8 deckt.'},
+ {k:'worth',m:'F:3r2k1/pp3ppp/8/3p4/8/8/PP1R1PPP/3R2K1 w',mv:'d2d5',t:'Zwei Türme',x:'Du hast Weiß. Deine Türme stehen hintereinander auf der d-Linie. Lohnt sich Turm nimmt d5?',h:['Der hintere Turm sieht d5 noch nicht. Aber was ist, wenn der vordere weg ist?'],ok:'Das ist eine Batterie. Der hintere Turm zählt als Angreifer mit. Schlägt Schwarz zurück, nimmst du einfach wieder, und dir bleibt der Bauer.'},
+ {k:'take',m:'F:6k1/pp3ppp/3p4/4r3/8/8/PB2QPPP/6K1 w',t:'Turm zu holen',x:'Du hast Weiß. Der Turm e5 ist gedeckt, und du kannst ihn trotzdem gewinnen. Mit welcher Figur?',h:['Spiel beide Schläge im Kopf bis zum Ende.'],ok:'Läufer zuerst: +5, −3, und die Dame kann sich danach noch den Bauern holen. Mit der Dame zuerst hättest du 9 für 5 gegeben.'},
+ {k:'worth',m:'F:6k1/pp3ppp/2p5/3n4/8/1B6/PP3PPP/6K1 w',mv:'b3d5',t:'Läufer gegen Springer',x:'Du hast Weiß. Läufer nimmt Springer, und der Bauer c6 schlägt zurück.',h:['Was ist ein Läufer wert, was ein Springer?'],ok:'3 für 3. Ein ausgeglichener Abtausch. Ob du ihn willst, hängt von der Stellung ab, das kommt in Level 4.'}
+],[
+ {k:'play',m:'F:3r2k1/pp3ppp/2n5/8/3N4/4P3/PP3PPP/6K1 b',t:'Dein Zug',x:'Du hast Schwarz. Finde den besten Zug.',h:['Zähle die Angreifer und Verteidiger von d4.','Du hast zwei Schläge. Die Reihenfolge entscheidet.'],ok:'Springer zuerst, der Turm bleibt in Reserve. Am Ende hast du einen Bauern mehr.'},
+ {k:'play',m:'e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4 c6d4',t:'Dein Zug',x:'Du hast Weiß. Schwarz hat gerade auf d4 deinen Springer genommen. Finde den besten Zug.',h:['Wie steht die Bilanz gerade, und wie gleichst du sie aus?'],ok:'Zurückschlagen und die Bilanz steht wieder auf null. Hier darf es sogar die Dame sein, weil nichts auf d4 zurückschlagen kann.'},
+ {k:'play',m:'e2e4 e7e5 g1f3 b8c6 b1c3 g8f6 f3e5',t:'Dein Zug',x:'Du hast Schwarz. Weiß hat gerade auf e5 einen Bauern genommen. Finde den besten Zug.',h:['War dieser Bauer gedeckt?'],ok:'Weiß hat einen Springer für einen Bauern hergegeben. Du nimmst ihn einfach.'},
+ {k:'play',m:'F:r2q1rk1/ppp2ppp/2n5/3np3/8/2N2N2/PPPP1PPP/R1BQR1K1 w',t:'Dein Zug',x:'Du hast Weiß, volles Brett. Irgendwo geht eine Abtauschfolge für dich auf.',h:['Schau auf e5. Zähle alles, was dorthin schlagen kann.','Dein Turm e1 steht nicht zufällig da.'],ok:'Der Turm e1 ist der zweite Angreifer hinter dem Springer. Schlägt Schwarz zurück, nimmst du mit dem Turm.'}
+],[
+ {k:'num',m:'F:6k1/pp3ppp/4bn2/3p4/8/1BN5/PP3PPP/3R2K1 w',mv:'c3d5',t:'Fünf Halbzüge',x:'Du hast Weiß und nimmst mit dem Springer auf d5. Beide spielen danach optimal. Wie steht die Bilanz am Ende für dich?',h:['Sortiere auf beiden Seiten von billig nach teuer und geh die Liste durch.'],ok:'+1, −3, +3, −3, +3. Am Ende bleibt ein Bauer für dich, egal ob Schwarz alles abtauscht oder früher aufhört.'},
+ {k:'take',m:'F:3k4/pp3ppp/3p4/4n3/8/5N2/PP3PPP/3R2K1 w',t:'Die Rechnung geht nicht auf. Oder?',x:'Du hast Weiß. Springer gegen Springer, gedeckt von einem Bauern: eigentlich nur ein Abtausch. Finde den besten Zug.',h:['Bevor du einen Verteidiger mitzählst: Darf er überhaupt schlagen?'],ok:'Der Bauer d6 ist gefesselt, er zählt nicht mit. Du gewinnst den ganzen Springer.'},
+ {k:'num',m:'F:3r2k1/pp3ppp/8/3b4/8/8/PP1Q1PPP/3R2K1 w',mv:'d2d5',t:'Falsch herum',x:'Du hast Weiß. In deiner Batterie steht die Dame vorne, und du schlägst mit ihr auf d5. Wie endet das für dich?',h:['Du musst nach dem Zurückschlagen nicht aufhören. Was ist das Beste, das du noch herausholst?'],ok:'+3, −9, +5 macht −1. In einer Batterie gehört die Dame nach hinten.'},
+ {k:'num',m:'F:3r2k1/pp3ppp/1qn5/8/3P4/2P2N2/PP3PPP/3Q2K1 b',mv:'c6d4',t:'Drei gegen drei',x:'Du hast Schwarz und nimmst mit dem Springer auf d4. Springer, Dame und Turm gegen Bauer, Springer und Dame. Wie endet es für dich?',h:['Schau dir nur den ersten Verteidiger an. Willst du danach wirklich weiterschlagen?'],ok:'+1, −3, und dann hörst du besser auf. Alles Weitere macht es schlimmer. Der billige Verteidiger c3 entscheidet die ganze Rechnung.'},
+ {k:'worth',m:'F:3r2k1/pp1r1ppp/8/3p4/8/2N2B2/PP3PPP/3R2K1 w',mv:'c3d5',t:'Seine Batterie',x:'Du hast Weiß. Diesmal hat Schwarz die Türme verdoppelt. Lohnt sich Springer nimmt d5?',h:['Zähle beide Batterien vollständig. Und dann frag, ob Schwarz überhaupt zurückschlagen will.'],ok:'Du hast drei Angreifer, Schwarz nur zwei teure Verteidiger. Jedes Zurückschlagen kostet ihn einen Turm, also bleibt dir der Bauer.'},
+ {k:'play',m:'F:2r3k1/1p3ppp/p2p4/1r2p3/8/5N2/PP2BPPP/6K1 w',t:'Zwei Angebote',x:'Du hast Weiß. Du kannst auf e5 einen Bauern nehmen oder auf b5 einen Turm. Beide sind von einem Bauern gedeckt. Finde den besten Zug.',h:['Rechne beide Folgen bis zum Ende und vergleiche die Bilanzen.'],ok:'Läufer nimmt b5: +5, −3. Springer nimmt e5 wäre +1, −3 gewesen. Gedeckt heißt nicht, dass du nicht schlagen darfst. Es heißt, dass du rechnen musst.'}
+]];
+const T3=[[{"k":"tac","m":"F:r1b1k2r/pp3ppp/2n1p3/3N4/7q/8/PPP2PPP/R1BQ1RK1 w","t":"Der stärkste Zug","x":"Du hast Weiß. Schwarz hat die Dame weit weggestellt. Finde den Zug, der am meisten bringt. Probier es, bevor ich etwas erkläre.","h":["Dein Springer d5 kann auf ein Feld springen, von dem aus er zwei wichtige Figuren angreift."],"ok":"Sc7+ greift den König und den Turm a8 gleichzeitig an. Der König muss ziehen, danach fällt der Turm. Das ist eine Gabel: ein Zug, zwei Angriffe.","sol":"d5c7","pv":"d5c7 e8f8 c7a8 f8e7"}],[{"k":"walk","m":"F:r5k1/6bp/5pp1/8/8/5N2/3Q1PPP/6K1 w","t":"Gabel: Ein Zug, zwei Ziele","x":"Die Dame geht nach d5 und greift mit Schach den König und den Turm a8 an. Der König muss reagieren, und der Turm ist weg. Gabeln gelingen mit jeder Figur, am häufigsten mit dem Springer, weil seine Sprünge schwer zu sehen sind. Suche immer: Welches Feld greift zwei Figuren gleichzeitig an?","line":"d2d5 g8f8 d5a8"},{"k":"show","m":"F:r1bqk2r/ppp2ppp/3p4/4n3/5P2/8/PPPP2PP/R2QR1K1 b","t":"Fesselung: Er darf nicht weg","x":"Der Springer e5 steht zwischen dem Turm e1 und dem König e8. Zieht er weg, stünde der König im Schach, und das ist verboten. Eine gefesselte Figur kann weder fliehen noch decken, und du darfst sie in Ruhe angreifen, hier mit dem Bauern f4. Steht hinter der Figur kein König, sondern etwas Wertvolles, ist die Fesselung relativ: Sie darf ziehen, verliert dann aber, was dahinter steht.","at":"e5"},{"k":"walk","m":"F:2q5/2pk1ppp/8/8/8/8/Q4PBP/6K1 w","t":"Spieß: Das Wertvolle steht vorn","x":"Bei einem Spieß greift ein Läufer, Turm oder eine Dame eine wertvolle Figur an, hinter der eine zweite steht. Die vordere muss weichen, die hintere wird geschlagen. Hier gibt der Läufer Schach, und hinter dem König wartet die Dame c8. Der Spieß ist das Gegenstück zur Fesselung: Dort steht das Wertvolle hinten.","line":"g2h3 f7f5 h3f5 d7e8 f5c8"},{"k":"walk","m":"F:3q2k1/pp3ppp/8/3B4/8/8/PP3PPP/3R2K1 w","t":"Abzug: Eine Figur macht Platz","x":"Der Läufer d5 steht vor dem Turm d1, und dahinter steht die schwarze Dame. Zieht der Läufer weg, greift der Turm die Dame an. Am stärksten ist der Abzug, wenn der Läufer dabei Schach gibt: Dann hat Schwarz keine Zeit mehr, die Dame zu retten.","line":"d5f7 g8f7 d1d8"},{"k":"walk","m":"F:2r3k1/5ppp/2n5/8/8/8/5PPP/2R1R1K1 w","t":"Überlastung: Zwei Aufgaben, eine Figur","x":"Der Turm c8 deckt den Springer und gleichzeitig die Grundreihe. Rxc6 nimmt ihm die erste Aufgabe, und wenn er den Turm zurückschlägt, bricht die zweite weg: Re8 ist Matt. Frag dich immer: Welche Figur des Gegners hat zu viel zu tun?","line":"c1c6 c8c6 e1e8"},{"k":"walk","m":"F:r1b1k2r/pp3ppp/2n1p3/3N4/7q/8/PPP2PPP/R1BQ1RK1 w","t":"Der Taktik-Scan","x":"Vor jedem Zug suchst du in dieser Reihenfolge: Schachs, Schläge, Drohungen. Bei Schachs: Gibt es ein Feld, von dem aus ich mit Schach noch etwas angreife (Gabel, Spieß)? Bei Schlägen: Wer deckt zu viel (Überlastung)? Bei Drohungen: Welche meiner Figuren steht vor einer anderen (Abzug)? Und immer: Wer ist gefesselt? Wer das jedes Mal tut, sieht in jeder dritten Partie eine Taktik, die andere übersehen.","line":""}],[{"k":"tac","m":"F:r5k1/6bp/5pp1/8/8/5N2/3Q1PPP/6K1 w","t":"Dame voraus","x":"Du hast Weiß. Finde den Zug, der zwei Dinge gleichzeitig angreift.","h":["Ein Schach ist erlaubt und oft stark.","Von d5 aus siehst du zwei Figuren."],"ok":"Dd5+: Schach und Angriff auf den Turm a8. Der König muss ziehen, danach nimmst du den Turm.","sol":"d2d5","pv":"d2d5 g8f8 d5a8 f8f7"},{"k":"tac","m":"F:2q3k1/ppp2ppp/8/3N4/8/8/PP3PPP/2Q3K1 w","t":"Springer mit Schach","x":"Du hast Weiß. Der Springer d5 kann springen. Wohin?","h":["Such ein Feld, von dem aus der König und noch etwas angegriffen wird."],"ok":"Se7+ greift den König g8 und die Dame c8 an. Eine Gabel mit Schach ist fast nicht aufzuhalten.","sol":"d5e7","pv":"d5e7 g8h8 e7c8 c7c6"},{"k":"tac","m":"F:2q5/2pk1ppp/8/8/8/8/Q4PBP/6K1 w","t":"Läufer mit Schach","x":"Du hast Weiß. Der schwarze König steht auf einer Diagonale, die dein Läufer erreicht. Finde den Zug.","h":["Der Läufer kann Schach geben.","Was steht hinter dem König?"],"ok":"Lh3+: Der König muss von der Diagonale weg, dann schlägt der Läufer die Dame c8. Ein Spieß.","sol":"g2h3","pv":"g2h3 f7f5 h3f5 d7e8"},{"k":"pinned","m":"F:r1bqk2r/ppp2ppp/3p4/4n3/5P2/8/PPPP2PP/R2QR1K1 w","t":"Wer ist gefesselt?","x":"Tippe jede Figur an, die nicht ziehen darf, weil ihr König sonst im Schach stünde. Dann auf Prüfen.","h":["Such Linien, auf denen ein Turm, Läufer oder eine Dame auf einen König zielt."],"ok":"Der Springer e5 ist gefesselt: Der Turm e1 würde sonst den König e8 angreifen. Jetzt kann der Bauer f4 ihn in Ruhe schlagen."},{"k":"tac","m":"F:3q2k1/pp3ppp/8/3B4/8/8/PP3PPP/3R2K1 w","t":"Abzug mit Schach","x":"Du hast Weiß. Dein Läufer d5 steht deinem Turm im Weg.","h":["Wenn der Läufer mit Schach wegzieht, hat Schwarz keine Zeit für seine Dame."],"ok":"Lxf7+ Kxf7, und der Turm schlägt die Dame d8. Der Läufer hat Platz gemacht und dabei Schach geboten.","sol":"d5f7","pv":"d5f7 g8f7 d1d8 f7e6"},{"k":"tac","m":"F:2r3k1/5ppp/2n5/8/8/8/5PPP/2R1R1K1 w","t":"Zwei Aufgaben","x":"Du hast Weiß. Der schwarze Turm c8 deckt den Springer c6 und die Grundreihe. Findest du den Zug, der ihn überfordert?","h":["Schlag den Springer und schau, was nach dem Zurückschlagen passiert."],"ok":"Txc6! Schlägt der Turm zurück, ist Te8 Matt. Lässt er den Springer stehen, ist der Springer weg.","sol":"c1c6","pv":"c1c6 c8d8 c6d6 d8f8"},{"k":"tac","m":"F:6rk/6pp/8/4N3/8/8/5PPP/6K1 w","t":"Der Springer allein","x":"Du hast Weiß. Der schwarze König ist von seinen eigenen Figuren eingesperrt.","h":["Zähl die Fluchtfelder des Königs."],"ok":"Sf7 ist Matt: Der König hat kein Feld, und der Turm g8 steht im Weg. Das heißt Ersticktes Matt.","sol":"e5f7","pv":"e5f7"},{"k":"tac","m":"F:3r2k1/5ppp/8/8/8/8/5PPP/3RR1K1 w","t":"Grundreihe","x":"Du hast Weiß. Schwarz hat keine Luft für seinen König, und deine Türme stehen bereit.","h":["Kann der schwarze Turm den Schlag überleben?"],"ok":"Txd8 ist Matt: Die Bauern f7, g7 und h7 sperren den eigenen König ein. Gib deinem König immer ein Fluchtfeld.","sol":"d1d8","pv":"d1d8"}],[{"k":"tac","m":"F:r2q1rk1/ppp2ppp/2n1b3/8/3P4/2N2N2/PP3PPP/R2QR1K1 w","t":"Dein Zug","x":"Du hast Weiß. Ab jetzt sage ich dir nicht mehr, welches Motiv drin ist.","h":["Ein Bauer kann auch angreifen.","Was steht auf c6 und e6?"],"ok":"d5! Der Bauer greift Springer und Läufer gleichzeitig an. Schlägt Schwarz auf d5, kommen deine Figuren dazu. Bauerngabeln sind die billigsten.","sol":"d4d5","pv":"d4d5 d8e7 d5c6 b7c6"},{"k":"tac","m":"F:r3k2r/pp1q2pp/5p2/4N3/8/8/PPP2PPP/R3R1K1 w","t":"Dein Zug","x":"Du hast Weiß. Spiel einen starken Zug.","h":["Schau auf die e-Linie.","Dein Springer steht vor dem Turm."],"ok":"Sxd7+ ist ein Abzugsschach: Der Turm e1 gibt Schach, weil der Springer die Linie frei gemacht hat. Schwarz schlägt den Springer, hat aber die Dame für einen Springer hergegeben.","sol":"e5d7","pv":"e5d7 e8d7 a2a3 a8b8"},{"k":"tac","m":"F:2q5/3k1ppp/2p5/8/8/8/5PBP/Q5K1 w","t":"Dein Zug","x":"Du hast Weiß. Spiel einen starken Zug.","h":["Dein Läufer g2 hat eine freie Diagonale.","Was steht hinter dem König?"],"ok":"Lh3+ spießt König und Dame auf. Nach dem Ausweichen schlägt der Läufer die Dame.","sol":"g2h3","pv":"g2h3 d7c7 h3c8 c7c8"},{"k":"tac","m":"F:2r3k1/5ppp/2n5/8/8/8/2B2PPP/2R1R1K1 w","t":"Dein Zug","x":"Du hast Weiß. Spiel einen starken Zug.","h":["Wer deckt den Springer c6?","Was greift dein Läufer von f5 aus an?"],"ok":"Lf5 greift den Turm c8 an, der den Springer decken muss. Weicht er aus, fällt der Springer. Der Turm war überlastet.","sol":"c2f5","pv":"c2f5 c8d8 c1c6 d8f8"}],[{"k":"tac","m":"F:2r2rk1/pp3ppp/8/3N4/8/8/PP3PPP/2R2RK1 w","t":"Dein Zug","x":"Du hast Weiß. Mehrere Wege führen zum Ziel. Finde einen.","h":["Zähle, wer c8 deckt.","Ein Schach mit dem Springer bringt zwei Ziele ins Spiel."],"ok":"Beide Wege gewinnen einen Turm: Se7+ gabelt König und Turm c8, und nach Txc8 Txc8 kommt dieselbe Gabel. Prüfe immer, ob dein Gegner zurückschlagen kann.","sol":"d5e7 c1c8","pv":"d5e7 g8h8 e7c8 a7a6"},{"k":"pinned","m":"F:r2qk2r/pp3ppp/2n1b3/1B6/1b2P3/2N1BN2/PPP2PPP/R2QK2R w","t":"Beide Seiten","x":"Tippe jede Figur an, die gefesselt ist. Es gibt sie auf beiden Seiten.","h":["Schau auf die beiden Läufer b5 und b4 und auf die Könige e1 und e8."],"ok":"Der Springer c3 ist an den König e1 gefesselt, der Springer c6 an den König e8. Beide sind damit angreifbar."},{"k":"pinned","m":"F:r1bq1rk1/ppp2ppp/2n2n2/3p2B1/1b1P4/2N1PN2/PPP2PPP/R2QKB1R w","t":"Nur echte Fesselungen","x":"Tippe jede Figur an, die gefesselt ist, also nicht ziehen darf. Eine Figur, die lediglich etwas Wertvolles deckt, zählt nicht.","h":["Der Springer f6 ist an die Dame gebunden, aber das ist keine Fesselung im strengen Sinn: Er darf ziehen."],"ok":"Nur der Springer c3 ist gefesselt. Der Springer f6 darf ziehen, er verliert dann nur die Dame."}]];
+const T4=[[{"k":"mark","m":"e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8 h2h3 c6a5 b3c2 c7c5 d2d4 d8c7 b1d2","t":"Die schlechteste Figur","x":"Du hast Schwarz. Welche deiner Figuren (ohne Bauern und König) hat am wenigsten zu tun? Tippe sie an und schau erst danach auf die Zahlen.","h":["Such die Figur, die von eigenen Bauern und Figuren eingeengt ist."],"ok":"Der Läufer e7 erreicht nur ein einziges Feld. Jetzt siehst du die Zahlen: Sie zeigen, wie viele Felder jede Figur erreichen kann. Die Figur mit der kleinsten Zahl ist dein erster Verbesserungskandidat.","p":"worst:b"}],[{"k":"view","m":"e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5 d4b3 c8e6 f2f3 f8e7 d1d2 e8g8 e1c1 b8d7","t":"Aktivität: Zähl die Felder","x":"Jede Zahl zeigt, wie viele Felder die Figur erreichen kann. Der Läufer e3 (9) steht aktiv, der Läufer e7 (0) ist eingesperrt. Aktivität ist kein Selbstzweck, aber eine Figur, die nichts tun kann, hilft dir nicht. Schau zuerst auf deine kleinste Zahl.","ov":"mob"},{"k":"view","m":"F:r1bq1rk1/pp2bppp/2n1pn2/8/2BP4/2N2N2/PP3PPP/R1BQ1RK1 w","t":"Offene Linien","x":"Auf der c-Linie steht kein einziger Bauer: Sie ist offen. Auf der e-Linie fehlt nur dein eigener Bauer: Sie ist für dich halboffen und drückt auf den schwarzen Bauern e6. Türme sind in geschlossenen Stellungen oft blind. Bring sie auf offene und halboffene Linien.","files":"c e"},{"k":"view","m":"e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5 d4b3 c8e6 f2f3 f8e7 d1d2 e8g8 e1c1 b8d7","t":"Außenposten","x":"Das Feld d5 ist ein Außenposten: Es ist von deinem Bauern e4 gedeckt, und kein schwarzer Bauer kann es je angreifen, weil Schwarz keinen c- oder e-Bauern mehr hat, der vorrücken könnte. Ein Springer dort ist kaum zu vertreiben und strahlt auf das ganze Brett.","tint":"d5","arw":"e4d5"},{"k":"view","m":"F:r1bq1rk1/pp2bppp/2n1pn2/8/2BP4/2N2N2/PP3PPP/R1BQ1RK1 w","t":"Der isolierte Bauer","x":"Der Bauer d4 hat keine Nachbarn auf c oder e. Er kann von keinem Bauern gedeckt werden, und das Feld vor ihm (d5) gehört dem Gegner. Dafür bekommst du Platz für deine Figuren. Ein isolierter Bauer ist weder gut noch schlecht, er ist ein Preis, den du bewusst zahlst.","ov":"struct"},{"k":"view","m":"F:6k1/pp3ppp/8/3P4/2P1P3/2P5/P4PPP/6K1 w","t":"Bauern lesen","x":"Rot: isoliert, hier der Bauer a2. Orange: doppelt, hier c3 und c4, sie decken sich nicht gegenseitig. Grün: Freibauer, hier d5, denn kein schwarzer Bauer kann ihn je aufhalten. Ein Freibauer ist ein Trumpf, und je weniger Figuren auf dem Brett sind, desto stärker wird er.","ov":"struct"},{"k":"view","m":"d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8 g1f3 b8d7 a1c1 c7c6 f1d3 d5c4 d3c4 f6d5 g5e7 d8e7 e1g1","t":"Königssicherheit","x":"Ein König ist dort sicher, wo Bauern vor ihm stehen. Jeder Bauer, der von dort vorrückt, schafft Fenster. Zieh Bauern vor deinem König nur, wenn du genau weißt, warum. Prüfe außerdem, ob der Gegner Figuren in der Nähe hat, bevor du den König angreifbar machst.","tint":"f7 g7 h7 f2 g2 h2"},{"k":"view","m":"e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5 d4b3 c8e6 f2f3 f8e7 d1d2 e8g8 e1c1 b8d7","t":"Die Planfrage","x":"Zu den Fragen aus Level 1 kommen jetzt vier weitere, wenn nichts Taktisches ansteht: 1. Wo ist meine schlechteste Figur, und wie verbessere ich sie? 2. Welche Linie nehme ich mit dem Turm? 3. Welche Schwäche hat der Gegner (isolierter oder rückständiger Bauer, ein Feld)? 4. Ist mein König sicher? Wer das nacheinander beantwortet, hat immer einen Plan."}],[{"k":"mark","m":"d2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 g1f3 e8g8 f1e2 e7e5 e1g1 b8c6 d4d5 c6e7 f3e1 f6d7 c1e3 f7f5","t":"Wer steht schlecht?","x":"Du hast Weiß. Tippe deine am schlechtesten stehende Figur an (ohne Bauern und König).","h":["Wer ist von eigenen Figuren eingeschlossen?"],"ok":"Der Turm f1 sieht kein einziges Feld: Läufer, Springer und König stehen um ihn herum. Er braucht eine Linie, zum Beispiel über einen Bauernhebel f3 und f4.","p":"worst:w"},{"k":"mark","m":"e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5 d4b3 c8e6 f2f3 f8e7 d1d2 e8g8 e1c1 b8d7","t":"Und beim Gegner?","x":"Du hast Weiß. Welche schwarze Figur steht am schlechtesten? Wer die Schwächen des Gegners kennt, findet seinen Plan.","h":["Ein Läufer, der hinter eigenen Bauern steht."],"ok":"Der Läufer e7 ist von e5, d6 und f6 eingeengt und sieht kein Feld. Lenk das Spiel dorthin, wo diese Figur nichts bewirkt.","p":"worst:b"},{"k":"mark","m":"F:r1bq1rk1/pp2bppp/2n1pn2/8/2BP4/2N2N2/PP3PPP/R1BQ1RK1 w","t":"Wohin mit den Türmen?","x":"Du hast Weiß. Tippe die Linien an, auf denen deine Türme Druck machen können: offene und für dich halboffene Linien.","h":["Eine Linie ohne eigenen Bauern kommt in Frage.","Tippe irgendein Feld der Linie an."],"ok":"Die c-Linie ist offen, die e-Linie für dich halboffen. Auf beiden hat Schwarz Ziele: den Bauern e6 und die Felder auf c.","p":"files:w"},{"k":"mark","m":"d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8 g1f3 b8d7 a1c1 c7c6 f1d3 d5c4 d3c4 f6d5 g5e7 d8e7 e1g1","t":"Und für Schwarz?","x":"Du hast Schwarz. Auf welchen Linien kann dein Turm Druck machen?","h":["Ein Bauer des Gegners, aber keiner von dir."],"ok":"Auf der d-Linie fehlt dein Bauer, und Weiß hat dort den Bauern d4. Ein Turm hinter dem Springer d5 wäre der natürliche Plan.","p":"files:b"},{"k":"mark","m":"e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5 d4b3 c8e6 f2f3 f8e7 d1d2 e8g8 e1c1 b8d7","t":"Wo gehört der Springer hin?","x":"Du hast Weiß. Tippe das Feld an, das für dich ein Außenposten ist: von einem eigenen Bauern gedeckt und von keinem gegnerischen Bauern angreifbar.","h":["Es liegt auf der fünften Reihe in der Mitte."],"ok":"d5. Dein Bauer e4 deckt es, und Schwarz hat keinen c- und keinen e-Bauern mehr, der es angreifen könnte.","p":"outpost:w"},{"k":"mark","m":"F:r1bq1rk1/pp2bppp/2n1pn2/8/2BP4/2N2N2/PP3PPP/R1BQ1RK1 w","t":"Isoliert","x":"Du hast Weiß. Tippe jeden isolierten Bauern von dir an.","h":["Ein Bauer ist isoliert, wenn auf beiden Nachbarlinien kein eigener Bauer steht."],"ok":"Der Bauer d4: Auf c und e steht kein weißer Bauer.","p":"isolated:w"},{"k":"mark","m":"e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5 d4b3 c8e6 f2f3 f8e7 d1d2 e8g8 e1c1 b8d7","t":"Rückständig","x":"Du hast Weiß. Ein Bauer ist rückständig, wenn seine Nachbarn schon weiter vorn stehen und das Feld vor ihm von einem gegnerischen Bauern kontrolliert wird. Tippe die rückständigen schwarzen Bauern an.","h":["Es ist ein Bauer auf der d-Linie."],"ok":"Der Bauer d6: Seine Nachbarn c und e sind weiter vorgerückt, und d5 steht unter dem Druck deines Bauern e4. Das Feld d5 ist deshalb so schwach.","p":"backward:b"},{"k":"mark","m":"F:6k1/pp3p1p/6p1/3P4/8/2P2P2/P5PP/6K1 w","t":"Freibauern","x":"Tippe alle Freibauern an, auf beiden Seiten: Bauern, die kein gegnerischer Bauer mehr aufhalten oder schlagen kann.","h":["Prüfe für jeden Bauern die eigene und die beiden Nachbarlinien vor ihm."],"ok":"Nur der Bauer d5 ist frei. Alle anderen haben einen gegnerischen Bauern vor sich oder daneben.","p":"passed"}],[{"k":"plan","m":"e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5 d4b3 c8e6 f2f3 f8e7 d1d2 e8g8 e1c1 b8d7","t":"Der beste Plan","x":"Du hast Weiß. Drei Züge stehen zur Wahl. Welcher verbessert deine Stellung am meisten?","h":["Denk an Außenposten und deine schlechteste Figur."],"ok":"Sd5 setzt den Springer auf den Außenposten. Sg4 schwächt dagegen den eigenen König, und Ld3 verbessert eine Figur, die schon gut steht.","best":1,"c":["f1d3","c3d5","g2g4"],"met":[{"s":"Ld3","a":0,"w":0,"ok":true},{"s":"Sd5","a":5,"w":0,"ok":true},{"s":"g4","a":4,"w":1,"ok":true}]},{"k":"plan","m":"e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8 h2h3 c6a5 b3c2 c7c5 d2d4 d8c7 b1d2","t":"Dein Plan","x":"Du hast Schwarz. Welcher Zug verbessert deine Stellung am meisten?","h":["Welche deiner Figuren hat zu wenig Felder?"],"ok":"Le6 befreit den Läufer c8 und greift das Zentrum an. Sc4 sieht aktiv aus, tauscht sich aber nur gegen Weißens Springer ab und gibt dir Doppelbauern.","best":2,"c":["h7h6","a5c4","c8e6"],"met":[{"s":"h6","a":1,"w":0,"ok":true},{"s":"Sc4","a":3,"w":0,"ok":true},{"s":"Le6","a":9,"w":0,"ok":true}]},{"k":"plan","m":"F:r1bq1rk1/pp2bppp/2n1pn2/8/2BP4/2N2N2/PP3PPP/R1BQ1RK1 w","t":"Dein Plan","x":"Du hast Weiß, mit dem isolierten Bauern d4. Welcher Zug nutzt deinen Raumvorteil am besten?","h":["Der Läufer c1 ist deine passivste Figur."],"ok":"Lf4 bringt deine passivste Figur auf eine aktive Diagonale. Mit isoliertem Bauern brauchst du aktive Figuren.","best":2,"c":["c4b3","a2a3","c1f4"],"met":[{"s":"Lb3","a":-4,"w":0,"ok":true},{"s":"a3","a":3,"w":0,"ok":true},{"s":"Lf4","a":8,"w":0,"ok":true}]},{"k":"plan","m":"F:r4rk1/pp3ppp/2p1bn2/8/3P4/2N2N2/PP3PPP/2RR2K1 w","t":"Dein Plan","x":"Du hast Weiß. Welcher Zug ist am besten?","h":["Dein Bauer d4 deckt ein Feld in der Mitte."],"ok":"Se5 steht fest, weil d4 es deckt. Se4 sieht aktiver aus, verliert aber einen Springer: Der Springer f6 schlägt ihn.","best":1,"c":["b2b3","f3e5","c3e4"],"met":[{"s":"b3","a":1,"w":0,"ok":true},{"s":"Se5","a":3,"w":0,"ok":true},{"s":"Se4","a":5,"w":0,"ok":false}]}],[{"k":"plan","m":"F:r4rk1/pp3ppp/2p1bn2/8/3P4/2N2N2/PP3PPP/2RR2K1 w","t":"Verlockend","x":"Du hast Weiß. Eine Zahl sagt nicht alles. Welcher Zug ist wirklich gut?","h":["Prüfe zuerst, ob der aktivste Zug etwas hängen lässt."],"ok":"d5 hat die höchste Aktivität, aber nach cxd5 hast du einen Bauern verloren. Aktivität zählt nur, wenn nichts hängt.","best":1,"c":["d4d5","f3e5","c3a4"],"met":[{"s":"d5","a":4,"w":0,"ok":false},{"s":"Se5","a":3,"w":0,"ok":true},{"s":"Sa4","a":1,"w":0,"ok":false}]},{"k":"mark","m":"F:r4rk1/pp3pp1/2p1p2p/8/2PP4/P1P5/5PPP/R4RK1 w","t":"Alle Schwächen","x":"Du hast Weiß. Tippe jeden schwachen Bauern von dir an: isoliert, doppelt oder rückständig.","h":["Prüfe jeden Bauern auf drei Eigenschaften.","Doppelbauern zählen beide."],"ok":"Das waren alle. Je mehr Schwächen du auf einmal hast, desto leichter kann dein Gegner sie angreifen.","p":"weak:w"},{"k":"mark","m":"d2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 g1f3 e8g8 f1e2 e7e5 e1g1 b8c6 d4d5 c6e7 f3e1 f6d7 c1e3 f7f5","t":"Beide Seiten","x":"Tippe die Außenposten beider Seiten an. Ein Außenposten ist ein leeres Feld, von einem eigenen Bauern gedeckt, das kein gegnerischer Bauer angreifen kann.","h":["Je einer pro Seite.","Schau auf die vierte und sechste Reihe."],"ok":"Für Weiß ist es e6, für Schwarz d4. Zu wissen, wo die Figuren des Gegners hinwollen, ist der halbe Plan.","p":"outpost:both"}]];
+const T5=[[{"k":"mark","m":"e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5 d4b3 c8e6 f2f3 f8e7 d1d2 e8g8 e1c1 b8d7","t":"Wo ist er schwach?","x":"Du hast Weiß. Ein Plan beginnt mit einer Schwäche. Tippe den schwachen schwarzen Bauern an, bevor ich etwas erkläre.","h":["Rückständig, isoliert oder doppelt: Einer der Bauern erfüllt eines davon."],"ok":"Der Bauer d6 ist rückständig, und die d-Linie ist für dich halboffen. Das ist ein Ziel für Dame, Turm und Springer. Wer eine Schwäche sieht, hat schon den halben Plan.","p":"weak:b"}],[{"k":"view","m":"e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5 d4b3 c8e6 f2f3 f8e7 d1d2 e8g8 e1c1 b8d7","t":"Der Plan in vier Schritten","x":"1. Schwäche finden: ein rückständiger oder isolierter Bauer, ein schwaches Feld, eine schlechte Figur. 2. Ziel festlegen: Auf welche Schwäche greife ich an? 3. Figuren hinführen: Wie kommen meine Figuren dorthin, ohne dass ein Bauer sie vertreibt? 4. Gegenspiel beachten: Was will mein Gegner, und bin ich schnell genug? Taktik geht immer vor, aber ohne Taktik ist das dein Fahrplan."},{"k":"view","m":"e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5 d4b3 c8e6 f2f3 f8e7 d1d2 e8g8 e1c1 b8d7","t":"Schritt 1: Die Schwäche","x":"Der Bauer d6 (violetter Ring) ist rückständig: Seine Nachbarn sind weiter vorn, und das Feld d5 vor ihm kann Schwarz mit keinem Bauern mehr decken. So hängen Schwächen zusammen: Der rückständige Bauer macht das Feld d5 schwach, das Feld macht den Bauern schwach.","ov":"struct","tint":"d5"},{"k":"view","m":"e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5 d4b3 c8e6 f2f3 f8e7 d1d2 e8g8 e1c1 b8d7","t":"Schritt 2: Das Ziel","x":"Lege das Ziel fest: Der Bauer d6 steht auf einer Linie, die für dich halboffen ist. Dame und Turm gehören auf die d-Linie, der Springer auf den Außenposten d5. Du musst den Bauern nicht sofort gewinnen. Es reicht, wenn sich Schwarz ständig um ihn kümmern muss.","arw":"d2d6 c3d5"},{"k":"view","m":"F:r1bq1rk1/pp2bppp/2n1pn2/8/2BP4/2N2N2/PP3PPP/R1BQ1RK1 w","t":"Schritt 3: Die Figuren hinführen","x":"Der direkte Weg ist oft versperrt. Der schwarze Springer c6 will nach d5, aber Sc3 und Sf3 kontrollieren e5 und b5. Der Umweg über b4 klappt, weil kein weißer Bauer das Feld angreift. Prüfe bei jedem Umweg die Zwischenfelder: Kann ein Bauer die Figur verjagen?","arw":"c6b4 b4d5"},{"k":"view","m":"d2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 g1f3 e8g8 f1e2 e7e5 e1g1 b8c6 d4d5 c6e7 f3e1 f6d7 c1e3 f7f5","t":"Schritt 4: Das Gegenspiel","x":"Die gelben Felder sind die Außenposten beider Seiten: e6 für Weiß, d4 für Schwarz. Beide Seiten haben hier einen Plan, und wer schneller ist, gewinnt. Mach dir klar, wie viele Züge dein Plan braucht und wie viele der Plan deines Gegners. Ist er schneller, brauchst du erst Abwehr.","tint":"d4 e6"},{"k":"view","m":"e2e4 c7c6 d2d4 d7d5 e4d5 c6d5 c2c4 g8f6 b1c3 e7e6 g1f3 f8e7 c4d5 e6d5 f1d3 e8g8","t":"Die Analyse","x":"Jetzt wendest du alles an. Tippe auf Stellung analysieren: Die Analyse prüft jede Stellung nach den Fragen aus Level 4, nennt dir schlechteste Figuren, Schwächen, Außenposten und Linien. In den Aufgaben danach bist du auf dich gestellt.","an":true,"facts":["Weiß: schlechteste Figur Turm a1 (1 Felder). Schwache Bauern: d4 (isoliert). Freibauern: keine. Außenposten: keine.","Schwarz: schlechteste Figur Turm a8 (0 Felder). Schwache Bauern: d5 (isoliert). Freibauern: keine. Außenposten: keine.","Linien: offen: c; offen: e."]}],[{"k":"mark","m":"F:r1bq1rk1/pp2bppp/2n1pn2/8/2BP4/2N2N2/PP3PPP/R1BQ1RK1 w","t":"Der Gegner hat eine Schwäche","x":"Du hast Schwarz und bist am Zug. Tippe den schwachen weißen Bauern an.","h":["Auf c und e steht kein weißer Bauer."],"ok":"Der Bauer d4 ist isoliert. Schwarz darf ihn jederzeit zum Ziel machen.","p":"weak:w"},{"k":"mark","m":"F:r1bq1rk1/pp2bppp/2n1pn2/8/2BP4/2N2N2/PP3PPP/R1BQ1RK1 w","t":"Das Feld dazu","x":"Welches Feld ist ein Außenposten für Schwarz? Es ist von einem schwarzen Bauern gedeckt und kann von keinem weißen Bauern angegriffen werden.","h":["Das Feld liegt direkt vor dem isolierten Bauern."],"ok":"d5. Dort steht ein Springer hervorragend, blockiert den Bauern d4 und greift nach beiden Seiten.","p":"outpost:b"},{"k":"choose","m":"F:r1bq1rk1/pp2bppp/2n1pn2/8/2BP4/2N2N2/PP3PPP/R1BQ1RK1 b","t":"Dein Plan","x":"Du hast Schwarz und bist am Zug. Weiß hat einen isolierten Bauern auf d4. Welcher Plan nutzt das aus?","h":["Denk an Schritt 1 und 2: Schwäche und Ziel."],"ok":"Das Feld vor einem isolierten Bauern ist der natürliche Platz für einen Springer. Wer blockiert und tauscht, macht den isolierten Bauern zum Problem des Gegners.","opts":[{"t":"Mit f5 und g5 am Königsflügel stürmen","w":"Das ignoriert die Schwäche d4. Dein eigener König wird dabei dünn."},{"t":"b5 und b4 spielen, um den Springer c3 zu vertreiben","w":"Das hat einen Grund, aber es greift d4 nicht an und schwächt c5 und c6."},{"t":"Einen Springer nach d5 bringen, blockieren und Figuren tauschen","w":""}],"ans":2,"facts":["Weiß: schlechteste Figur Turm a1, Turm f1 (1 Felder). Schwache Bauern: d4 (isoliert). Freibauern: keine. Außenposten: keine.","Schwarz: schlechteste Figur Turm a8, Läufer c8, Turm f8 (1 Felder). Schwache Bauern: keine. Freibauern: keine. Außenposten: d5.","Linien: offen: c; halboffen für Schwarz: d; halboffen für Weiß: e."]},{"k":"route","m":"F:r1bq1rk1/pp2bppp/2n1pn2/8/2BP4/2N2N2/PP3PPP/R1BQ1RK1 w","t":"Der Weg des Springers","x":"Bring den schwarzen Springer c6 auf den Außenposten d5. Tippe erst den Springer an, dann nacheinander die Felder des Weges. Ein Feld, das ein weißer Bauer angreift, darf nicht dabei sein.","h":["Der direkte Weg über e7 ist durch den eigenen Läufer versperrt.","Probier b4."],"ok":"Über b4 klappt es in zwei Zügen, weil kein Bauer das Feld deckt.","from":"c6","to":"d5","n":2},{"k":"plan","m":"e2e4 c7c6 d2d4 d7d5 e4d5 c6d5 c2c4 g8f6 b1c3 e7e6 g1f3 f8e7 c4d5 e6d5 f1d3 e8g8","t":"Druck erzeugen","x":"Du hast Weiß. Schwarz hat einen isolierten Bauern auf d5. Welcher Zug erhöht den Druck auf ihn?","h":["Wer kann d5 angreifen?"],"ok":"Db3 greift den isolierten Bauern d5 an. Er braucht jetzt Schutz, und Schwarz wird passiv.","best":1,"tg":"d5","c":["h2h3","d1b3","a2a3"],"met":[{"s":"h3","a":2,"w":0,"p":0,"ok":true},{"s":"Db3","a":6,"w":0,"p":1,"ok":true},{"s":"a3","a":2,"w":0,"p":0,"ok":true}]},{"k":"plan","m":"e2e4 c7c6 d2d4 d7d5 e4d5 c6d5 c2c4 g8f6 b1c3 e7e6 g1f3 f8e7 c4d5 e6d5 f1d3 e8g8 e1g1","t":"Und andersherum","x":"Du hast Schwarz. Jetzt ist der Bauer d4 von Weiß das Ziel. Welcher Zug erhöht den Druck?","h":["Eine Figur kann den Bauern angreifen und entwickelt sich dabei."],"ok":"Sc6 greift den isolierten Bauern d4 an und entwickelt zugleich einen Springer.","best":0,"tg":"d4","c":["b8c6","a7a6","h7h6"],"met":[{"s":"Sc6","a":3,"w":0,"p":1,"ok":true},{"s":"a6","a":0,"w":0,"p":0,"ok":true},{"s":"h6","a":1,"w":0,"p":0,"ok":true}]},{"k":"choose","m":"e2e4 c7c6 d2d4 d7d5 e4d5 c6d5 c2c4 g8f6 b1c3 e7e6 g1f3 f8e7 c4d5 e6d5 f1d3 e8g8","t":"Gegen den isolierten Bauern","x":"Du hast Weiß. Schwarz hat einen isolierten Bauern auf d5. Welcher Plan passt?","h":["Wer schwach ist, hat umso mehr Probleme, je weniger Verteidiger er hat."],"ok":"Gegen einen isolierten Bauern tauscht man Figuren: Die verbleibenden Verteidiger müssen mehr tun, und der Bauer wird im Endspiel zum Problem.","opts":[{"t":"d5 selbst angreifen, ohne Figuren zu tauschen","w":"Das geht, aber Tausch hilft dem Angreifer: Weniger Figuren bedeuten weniger Verteidiger für den schwachen Bauern."},{"t":"Figuren tauschen und Druck auf d5 aufbauen","w":""},{"t":"Mit g4 und h4 am Königsflügel angreifen","w":"Vorschnell: Ohne Druck im Zentrum und mit dem eigenen König dort."}],"ans":1,"facts":["Weiß: schlechteste Figur Turm a1 (1 Felder). Schwache Bauern: d4 (isoliert). Freibauern: keine. Außenposten: keine.","Schwarz: schlechteste Figur Turm a8 (0 Felder). Schwache Bauern: d5 (isoliert). Freibauern: keine. Außenposten: keine.","Linien: offen: c; offen: e."]},{"k":"route","m":"e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5 d4b3 c8e6 f2f3 f8e7 d1d2 e8g8 e1c1 b8d7","t":"Der Weg des Läufers","x":"Bring deinen Läufer f1 auf den Außenposten d5. Tippe erst den Läufer an, dann die Felder des Weges.","h":["Der Läufer kann über die Diagonale f1-a6 laufen.","Ein Zwischenhalt reicht."],"ok":"Über c4 in zwei Zügen. Auf d5 greift der Läufer f7 und b7 an und ist durch e4 gedeckt.","from":"f1","to":"d5","n":2}],[{"k":"plan","m":"d2d4 d7d5 c2c4 c7c6 g1f3 g8f6 e2e3 e7e6 b1d2 b8d7 f1d3 d5c4 d3c4 b7b5 c4d3 a7a6","t":"Druck erzeugen","x":"Du hast Weiß. Schwarz hat seine Bauern vorgeschoben, und der Bauer c6 ist schwach. Welcher Zug erhöht den Druck darauf?","h":["Ein Läufer kann die Diagonale nutzen."],"ok":"Le4 zielt auf c6 und auf den Turm a8. Der Läufer steht dort aktiv.","best":1,"tg":"c6","c":["a2a3","d3e4","h2h3"],"met":[{"s":"a3","a":1,"w":0,"p":0,"ok":true},{"s":"Le4","a":-3,"w":0,"p":1,"ok":true},{"s":"h3","a":2,"w":0,"p":0,"ok":true}]},{"k":"route","m":"e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8 h2h3 c6a5 b3c2 c7c5 d2d4 d8c7 b1d2","t":"Ein langer Weg","x":"Du hast Weiß. Bring den Springer d2 auf den Außenposten d5. Er ist durch e4 gedeckt, und Schwarz hat keinen c- oder e-Bauern, der ihn angreifen könnte.","h":["Der klassische Weg führt über f1 und e3.","Insgesamt drei Züge."],"ok":"Sf1, Se3, Sd5: Das ist der klassische Weg in der spanischen Partie.","from":"d2","to":"d5","n":3},{"k":"mark","m":"e2e4 c7c6 d2d4 d7d5 e4d5 c6d5 c2c4 g8f6 b1c3 e7e6 g1f3 f8e7 c4d5 e6d5 f1d3 e8g8","t":"Schwäche suchen","x":"Du hast Weiß. Tippe jeden schwachen schwarzen Bauern an.","h":["Es ist ein einziger."],"ok":"Der Bauer d5 ist isoliert.","p":"weak:b"},{"k":"route","m":"e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8 h2h3 c6a5 b3c2 c7c5 d2d4 d8c7 b1d2","t":"Der Läufer auf Reisen","x":"Du hast Weiß. Bring den Läufer c2 auf den Außenposten d5. Tippe erst den Läufer an, dann die Felder des Weges.","h":["Ein Zwischenhalt auf der Diagonale a4-e8 genügt.","Probier b3."],"ok":"Lb3 und dann Ld5: Zwei Züge. Auf d5 stört der Läufer f7 und b7.","from":"c2","to":"d5","n":2}],[{"k":"plan","m":"e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5c6 d7c6 e1g1 f7f6 d2d4 e5d4 f3d4 c8d7","t":"Nicht zu gierig","x":"Du hast Weiß. Schwarz hat doppelte c-Bauern. Welcher Zug erhöht den Druck auf c7, ohne etwas zu riskieren?","h":["Prüfe bei jedem Zug, ob ein Bauer die Figur vertreiben oder schlagen kann."],"ok":"Lf4 greift c7 an und hängt nichts. Sb5 greift auch c7 an, aber der Bauer a6 schlägt den Springer.","best":0,"tg":"c7","c":["c1f4","h2h3","d4b5"],"met":[{"s":"Lf4","a":5,"w":0,"p":1,"ok":true},{"s":"h3","a":0,"w":0,"p":0,"ok":true},{"s":"Sb5","a":3,"w":0,"p":1,"ok":false}]},{"k":"route","m":"d2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 g1f3 e8g8 f1e2 e7e5 e1g1 b8c6 d4d5 c6e7 f3e1 f6d7 c1e3 f7f5","t":"Der weite Weg","x":"Du hast Weiß. Bring den Springer e1 auf den Außenposten e6. Er steht tief im gegnerischen Lager.","h":["Springer ziehen in L-Form. Von e1 kommst du nur über f3 oder d3.","Von f3 aus ist g5 ein guter Halt."],"ok":"Sf3, Sg5, Se6: Drei Züge, und der Springer sitzt auf dem Außenposten.","from":"e1","to":"e6","n":3},{"k":"mark","m":"e2e4 c7c6 d2d4 d7d5 e4d5 c6d5 c2c4 g8f6 b1c3 e7e6 g1f3 f8e7 c4d5 e6d5 f1d3 e8g8 e1g1","t":"Beide Seiten","x":"Beide Seiten haben eine Schwäche. Tippe alle schwachen Bauern an, weiße und schwarze.","h":["Je einer."],"ok":"Weiß hat d4, Schwarz d5. Wer bessere Figuren hat und schneller Druck aufbaut, gewinnt solche Stellungen.","p":"weak:both"}]];
+const G={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+const DE={k:'König',q:'Dame',r:'Turm',b:'Läufer',n:'Springer',p:'Bauer'};
+const $=id=>document.getElementById(id);
+let rt={},ovMob=false,ovStruct=false,ph=0,ix=0,S,me,sel=null,picks,state,hint,cls={},arr=[],last=[],xray=false,timer,done={},finished=false;
+T=T1;
+const task=()=>T[ph][ix];
+const LS=[{key:'schachcoach-l1',title:'Hängende Figuren',T:T1,time:'Etwa 25 Minuten',hw:'Spiel drei Partien (10 Minuten oder länger) und mach nach jedem Gegnerzug den Scan: Was greift er jetzt an? Welche Linie ist offen? Was deckt er nicht mehr? Zähl mit, wie oft du eine Figur einstellst.'},
+  {key:'schachcoach-l2',title:'Rechnen',T:T2,time:'Etwa 25 Minuten',hw:'Spiel drei Partien und halt vor jedem Schlag kurz an: Wie viele greifen an, wie viele decken, wer ist am billigsten, und wie steht die Bilanz am Ende? Schlag erst, wenn du die Zahl kennst.'},
+  {key:'schachcoach-l3',title:'Taktik',T:T3,time:'Etwa 30 Minuten',hw:'Spiel drei Partien und mach vor jedem Zug den Taktik-Scan: erst Schachs, dann Schläge, dann Drohungen. Such Gabeln, Spieße und Abzüge für dich und für deinen Gegner. Schreib jede Taktik auf, die du übersehen hast, und schau sie nach der Partie an.'},
+  {key:'schachcoach-l4',title:'Position',T:T4,time:'Etwa 30 Minuten',hw:'Such dir in jeder Partie nach der Eröffnung die Figur mit den wenigsten Feldern und verbessere sie. Setz einen Turm auf eine offene oder halboffene Linie, such einen Außenposten und notier dir nach der Partie die Bauernschwächen beider Seiten.'},
+  {key:'schachcoach-l5',title:'Planen',T:T5,time:'Etwa 30 Minuten',hw:'Mach in jeder Partie nach der Eröffnung eine Pause und geh die vier Schritte durch: Schwäche finden, Ziel festlegen, Figuren hinführen, Gegenspiel prüfen. Schreib den Plan in einem Satz auf, zum Beispiel: Der Springer geht nach d5, und ich greife d6 an. Das ist dein Fahrplan für die nächsten zehn Züge.'}];
+let L=0;
+function open_(n){L=n;T=LS[n].T;ph=0;ix=0;done={};try{done=JSON.parse(localStorage.getItem(LS[n].key)||'{}')}catch(e){}
+  $('lt').textContent=LS[n].title;$('home').hidden=true;$('game').hidden=false;go(0,0)}
+function save(){done[ph+'-'+ix]=1;try{localStorage.setItem(LS[L].key,JSON.stringify(done))}catch(e){}}
+const flip=i=>me==='b'?63-i:i;
+function syncTools(){const t=L===3&&ph!==4;$('ovm').hidden=!t;$('ovs').hidden=!t;
+  $('ovm').classList.toggle('on',ovMob);$('ovm').setAttribute('aria-pressed',ovMob);$('ovs').classList.toggle('on',ovStruct);$('ovs').setAttribute('aria-pressed',ovStruct);
+  const l=$('legend2');l.hidden=!(ovMob||ovStruct);l.textContent=(ovMob?'Zahl: Felder, die die Figur erreicht. Rot 0 bis 2, gelb 3 bis 5, grün ab 6. ':'')+(ovStruct?'Ring rot: isoliert. Orange: doppelt. Violett: rückständig. Grün: Freibauer.':'')}
+function draw(){
+  const B=$('board');B.textContent='';
+  const k=task().k, dest=sel!==null?legal(S).filter(m=>m[0]===sel).map(m=>m[1]):[];
+  for(let v=0;v<64;v++){const i=flip(v),e=document.createElement('button');
+    e.className='sq'+(((v%8)+(v>>3))%2?' d':'');
+    const p=S.b[i];e.setAttribute('aria-label',nm(i)+(p!=='.'?' '+DE[p.toLowerCase()]+(col(p)==='w'?' weiß':' schwarz'):''));
+    if(xray){const a=attackers(S.b,i,me).length,b=attackers(S.b,i,opp(me)).length;if(a&&b)e.classList.add('both');else if(a)e.classList.add('me');else if(b)e.classList.add('them')}
+    else if(last.includes(i))e.classList.add('last');
+    if(i===sel)e.classList.add('sel'); if(cls[i])e.classList.add(cls[i]); if(dest.includes(i))e.classList.add('can');
+    if(p!=='.'){const s=document.createElement('span');s.className='pc '+col(p);s.textContent=G[p.toLowerCase()]+'︎';e.appendChild(s)}
+    if(ovMob&&p!=='.'&&!'pk'.includes(p.toLowerCase())){const n=mobility(S.b,i),g=document.createElement('span');g.className='badge '+(n<=2?'lo':n<=5?'mid':'hi');g.textContent=n;e.appendChild(g)}
+    if(ovStruct&&(p==='P'||p==='p')){const f=[passed(S.b,i)&&'pas',isolated(S.b,i)&&'iso',doubled(S.b,i)&&'dbl',backward(S.b,i)&&'bwd'].filter(Boolean)[0];if(f){const g=document.createElement('span');g.className='ring '+f;e.appendChild(g)}}
+    if(v>=56){const c=document.createElement('span');c.className='co f';c.textContent=nm(i)[0];e.appendChild(c)}
+    if(v%8===0){const c=document.createElement('span');c.className='co r';c.textContent=nm(i)[1];e.appendChild(c)}
+    e.onclick=()=>tap(i);B.appendChild(e)}
+  $('arrows').innerHTML=arr.map(([f,t,c])=>{f=flip(f);t=flip(t);
+    let x1=f%8+.5,y1=(f>>3)+.5,x2=t%8+.5,y2=(t>>3)+.5,L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L,bx=x2-ux*.42,by=y2-uy*.42;
+    return `<g opacity=".82" fill="${c}"><line x1="${x1+ux*.25}" y1="${y1+uy*.25}" x2="${bx}" y2="${by}" stroke="${c}" stroke-width=".14" stroke-linecap="round"/><polygon points="${x2-ux*.08},${y2-uy*.08} ${bx-uy*.24},${by+ux*.24} ${bx+uy*.24},${by-ux*.24}"/></g>`}).join('');
+}
+const PC=['#e0a100','#1976d2','#8e44ad'];
+const num=n=>n>0?'+'+n:n<0?'−'+(-n):'0';
+function playLine(line){
+  clearTimeout(timer);S=fromMoves(task().m);last=[];cls={};arr=[];const side=S.t;let bal=0,n=0,steps=[];
+  const show=()=>{$('bal').hidden=false;$('bal').innerHTML=(steps.length?steps.join(' &nbsp; ')+'<br>':'')+'Bilanz: <b>'+num(bal)+'</b>'};
+  show();draw();
+  const step=()=>{if(n>=line.length)return;const[f,t]=line[n];arr=[[f,t,S.t===side?'#1e8a4c':'#c03a2b']];draw();
+    timer=setTimeout(()=>{const cap=S.b[t]!=='.',v=cap?VAL[S.b[t].toLowerCase()]*(S.t===side?1:-1):0;bal+=v;
+      steps.push(G[S.b[f].toLowerCase()]+'\uFE0E'+(cap?'×'+G[S.b[t].toLowerCase()]+'\uFE0E '+num(v):'→'+nm(t)));
+      S=make(S,f,t);last=[f,t];arr=[];show();draw();n++;timer=setTimeout(step,650)},900)};
+  timer=setTimeout(step,500);
+}
+const uci=x=>[sq(x.slice(0,2)),sq(x.slice(2,4))];
+function judgeExchange(pick){
+  const t=task(),r=exchange(S,...uci(t.mv)),right=t.k==='num'?r.net:Math.sign(r.net);
+  if(pick===right){state='solved';save();say('good',t.ok)}
+  else{state='wrong';say('bad','Nicht ganz. Schau dir die Folge an und führ die Bilanz mit.')}
+  controls();playLine(r.line);
+}
+function say(c,t){const f=$('fb');f.className=c;f.textContent=t}
+function btn(label,fn,primary){const b=document.createElement('button');b.textContent=label;b.onclick=fn;if(primary)b.className='primary';$('btns').appendChild(b)}
+function controls(){
+  $('btns').textContent='';const t=task();
+  if(t.k==='walk'&&t.line){btn('Abspielen',()=>playLine(t.line.split(' ').map(uci)))}
+  if(t.k==='view'&&t.an)btn('Stellung analysieren',()=>{$('bal').hidden=false;$('bal').innerHTML=t.facts.join('<br>')});
+  if(t.k==='walk'||t.k==='show'||t.k==='view'||state==='solved'){btn(ph===T.length-1&&ix===T[ph].length-1?'Lektion abschließen':'Weiter',next,t.k!=='walk');if((t.k==='show'||t.k==='walk'||t.k==='view')&&ix>0)btn('Zurück',()=>go(ph,ix-1));return}
+  if(state==='wrong'){btn('Nochmal versuchen',()=>go(ph,ix),true);return}
+  if(t.k==='plan'&&state==='open')t.c.forEach((u,j)=>{btn('ABC'[j]+': '+t.met[j].s,()=>planPick(j));$('btns').lastChild.style.borderLeft='8px solid '+PC[j]});
+  if(t.k==='choose'&&state==='open')t.opts.forEach((o,j)=>{btn(String.fromCharCode(65+j)+': '+o.t,()=>choosePick(j));const q=$('btns').lastChild;q.style.width='100%';q.style.textAlign='left'});
+  if(t.k==='route'&&state==='open'&&rt.path.length>1)btn('Zurücksetzen',()=>go(ph,ix));
+  if(t.k==='find'||t.k==='pinned'||t.k==='mark'){btn('Prüfen',t.k==='mark'?markCheck:check,true);if(t.k==='find')btn('Nichts hängt',()=>{picks.clear();cls={};check()})}
+  if(t.k==='safe'){btn('Sicher',()=>answer(true));btn('Nicht sicher',()=>answer(false))}
+  if(t.k==='worth'){btn('Ich gewinne',()=>judgeExchange(1));btn('Ausgeglichen',()=>judgeExchange(0));btn('Ich verliere',()=>judgeExchange(-1))}
+  if(t.k==='num')[-3,-2,-1,0,1,3].forEach(n=>btn(num(n),()=>judgeExchange(n)));
+  if(t.h&&hint<t.h.length)btn(hint?'Noch ein Hinweis':'Hinweis',()=>{say('tip',t.h[hint++]);controls()});
+  else if(t.h)btn('Lösung zeigen',solution);
+}
+function go(p,i,keepHint){
+  clearTimeout(timer);ph=p;ix=i;finished=false;$('bal').hidden=true;const t=task();S=fromMoves(t.m);
+  me=t.k==='show'?'w':S.t;sel=null;picks=new Set();state='open';hint=0;cls={};arr=[];
+  const mv=t.m.split(' ').pop();last=/^([a-h][1-8]){2}$/.test(mv)?[sq(mv.slice(0,2)),sq(mv.slice(2))]:[];
+  if(p===4){xray=false;ovMob=false;ovStruct=false}$('xray').hidden=p===4;$('xray').classList.toggle('on',xray);$('xray').setAttribute('aria-pressed',xray);$('legend').hidden=!xray;
+  if(t.k==='show'){const x=sq(t.at),c=col(S.b[x]);cls[x]='mark';
+    attackers(S.b,x,opp(c)).forEach(a=>arr.push([a,x,'#c03a2b']));attackers(S.b,x,c).forEach(a=>arr.push([a,x,'#1e8a4c']))}
+  if(t.k==='view'){last=[];ovMob=t.ov==='mob';ovStruct=t.ov==='struct';
+    (t.tint||'').split(' ').filter(Boolean).forEach(q=>cls[sq(q)]='tint');
+    (t.files||'').split(' ').filter(Boolean).forEach(f=>{for(let y=0;y<8;y++)cls[y*8+'abcdefgh'.indexOf(f)]='tint'});
+    (t.arw||'').split(' ').filter(Boolean).forEach(a=>arr.push([sq(a.slice(0,2)),sq(a.slice(2,4)),'#1e8a4c']))}
+  if(t.k==='plan')t.c.forEach((u,j)=>arr.push([sq(u.slice(0,2)),sq(u.slice(2)),PC[j]]));
+  syncTools();
+  if(t.k==='route'){rt={on:false,cur:sq(t.from),path:[sq(t.from)]};cls[sq(t.to)]='tint';me=col(S.b[sq(t.from)])}
+  if(['safe','worth','num'].includes(t.k))arr.push([sq(t.mv.slice(0,2)),sq(t.mv.slice(2)),'#e0a100']);
+  $('kick').textContent=PH[p]+(T[p].length>1?` · ${i+1} von ${T[p].length}`:'');
+  $('title').textContent=t.t;$('text').textContent=t.x;say('','');
+  $('phases').textContent='';PH.forEach((n,j)=>{const b=document.createElement('button');b.textContent=n;if(j===p)b.className='on';b.onclick=()=>go(j,0);$('phases').appendChild(b)});
+  $('prog').innerHTML=T[p].map((_,j)=>`<i class="${j===i?'cur':done[p+'-'+j]?'done':''}"></i>`).join('');
+  controls();draw();
+}
+function next(){
+  save();if(ix+1<T[ph].length)return go(ph,ix+1);if(ph<T.length-1)return go(ph+1,0);
+  finished=true;$('bal').hidden=true;$('kick').textContent='Lektion '+(L+1)+' geschafft';$('title').textContent='Deine Hausaufgabe';
+  $('text').textContent=LS[L].hw;
+  say('','');$('btns').textContent='';btn('Zur Übersicht',home,true);btn('Übungen wiederholen',()=>go(2,0));
+}
+function win(msg){state='solved';save();say('good',msg);controls();draw()}
+function refute(reply,msg){state='wrong';say('bad',msg);controls();draw();
+  if(reply)timer=setTimeout(()=>{arr=[[reply[0],reply[1],'#c03a2b']];cls={[reply[1]]:'no'};draw();
+    timer=setTimeout(()=>{S=make(S,reply[0],reply[1]);last=reply;arr=[];draw()},1400)},500);
+}
+function tap(i){
+  const t=task();if(finished||state!=='open'||['show','walk','view','plan','choose','safe','worth','num'].includes(t.k))return;
+  if(t.k==='mark')return markTap(i);
+  if(t.k==='route')return routeTap(i);
+  if(t.k==='find'||t.k==='pinned'){const p=S.b[i];if(p==='.'||p.toLowerCase()==='k')return;
+    picks.has(i)?picks.delete(i):picks.add(i);cls={};picks.forEach(j=>cls[j]='mark');return draw()}
+  if(S.b[i]!=='.'&&col(S.b[i])===S.t){sel=sel===i?null:i;return draw()}
+  if(sel===null)return;
+  const f=sel;sel=null;if(!legal(S).some(m=>m[0]===f&&m[1]===i))return draw();
+  if(t.k==='tac')return tacMove(f,i);
+  const all=legal(S).map(m=>judge(S,...m).score),best=Math.max(...all),r=judge(S,f,i);
+  S=make(S,f,i);last=[f,i];arr=[];cls={[i]:r.score>=best?'ok':'no'};
+  if(r.score>=best)return win(t.ok||'Guter Zug. Du verlierst nichts, und mehr war hier nicht zu holen.');
+  if(r.reply){const v=S.b[r.reply[1]];return refute(r.reply,`Schau, was dein Gegner jetzt macht: Er schlägt auf ${nm(r.reply[1])} (${DE[v.toLowerCase()]}).`)}
+  refute(null,'Dabei verlierst du nichts, aber es gab etwas zu gewinnen.');
+}
+function pinnedSet(s){const o=[];for(const c of['w','b'])for(let i=0;i<64;i++){const p=s.b[i];if(p==='.'||col(p)!==c||p.toLowerCase()==='k')continue;
+  const b=s.b.slice();b[i]='.';if(!inCheck(s.b,c)&&inCheck(b,c))o.push(i)}return o}
+function animate(ms){clearTimeout(timer);let n=0;const step=()=>{if(n>=ms.length){arr=[];draw();return}const[f,t]=ms[n];if(!legal(S).some(m=>m[0]===f&&m[1]===t))return;
+  arr=[[f,t,S.t===me?'#1e8a4c':'#c03a2b']];draw();timer=setTimeout(()=>{S=make(S,f,t);last=[f,t];arr=[];draw();n++;timer=setTimeout(step,600)},800)};timer=setTimeout(step,700)}
+function tacMove(f,i){const t=task(),u=nm(f)+nm(i),P=S,base=mat(P.b,P.t);
+  S=make(S,f,i);last=[f,i];arr=[];
+  if(t.sol.split(' ').includes(u)){cls={[i]:'ok'};state='solved';save();say('good',t.ok);controls();draw();
+    const rest=t.pv.split(' ');if(rest[0]===u)animate(rest.slice(1).map(uci));return}
+  cls={[i]:'no'};const r=solve(S,2);
+  if(r.length&&-r[0][1]<base-1)return refute(r[0][0],'Das geht schief. Schau, wie dein Gegner antwortet.');
+  state='wrong';say('bad','Das verliert nichts, aber es gab einen stärkeren Zug. Hier steckt mehr drin.');controls();draw()}
+const WHAT={passed:'ein Freibauer',isolated:'isoliert',doubled:'doppelt',backward:'rückständig',weak:'schwach (isoliert, doppelt oder rückständig)'};
+function markTap(i){const t=task(),[n,c]=t.p.split(':'),r=markTargets(S,t.p),p=S.b[i];let key=i;
+  if(r.kind==='file')key=i%8;
+  else if(r.kind==='square'){if(p!=='.')return}
+  else if(n==='worst'){if(p==='.'||col(p)!==c||'pk'.includes(p.toLowerCase()))return;picks=new Set()}
+  else if(p!=='P'&&p!=='p')return;
+  picks.has(key)?picks.delete(key):picks.add(key);
+  cls={};picks.forEach(k=>{if(r.kind==='file')for(let y=0;y<8;y++)cls[y*8+k]='tint2';else cls[k]='mark'});say('','');draw()}
+function markCheck(){const t=task(),[n,c]=t.p.split(':'),r=markTargets(S,t.p),K=new Set(r.keys),worst=n==='worst';
+  const ok=worst?picks.size===1&&K.has([...picks][0]):picks.size===K.size&&[...picks].every(x=>K.has(x));
+  if(ok){if(worst)ovMob=true;else if(n!=='outpost'&&n!=='files')ovStruct=true;syncTools();return win(t.ok)}
+  const extra=[...picks].filter(x=>!K.has(x)),miss=K.size-[...picks].filter(x=>K.has(x)).length;
+  if(!picks.size){say('bad','Du hast noch nichts markiert.');return}
+  if(worst){const x=[...picks][0];say('bad','Die Figur erreicht '+mobility(S.b,x)+' Felder. Es gibt eine, die weniger erreicht.');cls[x]='no'}
+  else if(extra.length){const x=extra[0];cls={};picks.forEach(k=>{if(r.kind!=='file')cls[k]='mark'});
+    let why='';
+    if(r.kind==='file'){why='Auf dieser Linie steht ein eigener Bauer, also ist sie für dich geschlossen.';for(let y=0;y<8;y++)cls[y*8+x]='no'}
+    else if(r.kind==='square'){cls[x]='no';const prot=[-1,1].some(dx=>(x%8)+dx>=0&&(x%8)+dx<8&&['P','p'].some(q=>S.b[((x>>3)+(q==='P'?1:-1))*8+(x%8)+dx]===q));why=prot?'Dort kann ein gegnerischer Bauer angreifen, oder das Feld liegt zu weit hinten.':'Kein eigener Bauer deckt dieses Feld.'}
+    else{cls[x]='no';why='Dieser Bauer ist nicht '+WHAT[n]+'.'}
+    say('bad',why+' Nimm die Markierung weg.')}
+  else say('bad',miss===1?'Fast. Es fehlt noch eins.':'Es fehlen noch '+miss+'.');
+  draw()}
+function choosePick(j){const t=task();$('bal').hidden=false;$('bal').innerHTML=t.facts.join('<br>');
+  if(j===t.ans){state='solved';save();say('good',t.ok)}else{state='wrong';say('bad',t.opts[j].w||'Das ist nicht der beste Plan.')}controls();draw()}
+function bfsPath(b0,from,to){const b=b0.slice(),p=b[from],e=opp(col(p));b[from]='.';
+  const bad=(bb,i)=>pawnsOf(bb,e).some(q=>attacksFrom(bb,q).includes(i));
+  const seen=new Map([[from,[from]]]);let q=[from];while(q.length){const n=[];for(const i of q){const bb=b.slice();bb[i]=p;for(const t of attacksFrom(bb,i)){if(seen.has(t)||bb[t]!=='.'||bad(bb,t))continue;seen.set(t,[...seen.get(i),t]);n.push(t)}}q=n}
+  return seen.get(to)}
+function routeTap(i){const t=task();
+  if(!rt.on){if(i===rt.cur){rt.on=true;sel=i;say('tip','Gut. Tippe jetzt das erste Zwischenfeld an.');draw()}else say('tip','Tippe zuerst die Figur an.');return}
+  if(i===rt.cur)return;const b=S.b,p=b[rt.cur],e=opp(col(p));
+  if(b[i]!=='.'){say('bad','Das Feld ist besetzt.');return}
+  if(!attacksFrom(b,rt.cur).includes(i)){say('bad','So zieht diese Figur nicht.');return}
+  const bb=b.slice();bb[rt.cur]='.';bb[i]=p;
+  if(pawnsOf(bb,e).some(q=>attacksFrom(bb,q).includes(i))){say('bad','Dort vertreibt ein gegnerischer Bauer die Figur.');cls[i]='no';draw();delete cls[i];return}
+  arr.push([rt.cur,i,'#1976d2']);S={...S,b:bb};rt.path.push(i);last=[rt.cur,i];rt.cur=i;sel=i;
+  if(i===sq(t.to)){const n=rt.path.length-1;sel=null;cls[i]='ok';
+    if(n<=t.n+1){win(t.ok+(n>t.n?' Es geht auch in '+t.n+' Zügen.':''));return}
+    state='wrong';say('bad','Das geht, aber der kürzeste Weg braucht nur '+t.n+' Züge.');controls();draw();return}
+  say('tip','Zug '+(rt.path.length-1)+'. Weiter zum Ziel.');controls();draw()}
+function planPick(j){const t=task(),ok=j===t.best,m=t.met[j];
+  $('bal').hidden=false;$('bal').innerHTML=t.met.map((q,i)=>'<b>'+'ABC'[i]+': '+q.s+'</b> Aktivität '+num(q.a)+(q.p!==undefined?', Druck auf '+t.tg+' '+num(q.p):', neue Schwächen '+num(q.w))+(q.ok?'':', <b>verliert Material</b>')).join('<br>');
+  arr=[];
+  if(ok){state='solved';save();say('good',t.ok);const u=uci(t.c[t.best]);S=make(S,...u);last=u;cls={[u[1]]:'ok'}}
+  else{state='wrong';say('bad',!m.ok?'Dieser Zug lässt etwas hängen.':m.w>0?'Dieser Zug schafft eine neue Bauernschwäche.':t.tg?'Das geht, aber ein anderer Zug erhöht den Druck auf '+t.tg+'. Vergleiche die Zahlen.':'Das geht, aber ein anderer Zug verbessert deine Stellung deutlich mehr. Vergleiche die Zahlen.')}
+  controls();draw()}
+function check(){
+  const t0=task(),pin=t0.k==='pinned';
+  const h=new Set(pin?pinnedSet(S):[...hanging(S.b,'w'),...hanging(S.b,'b')]);
+  const miss=[...h].filter(x=>!picks.has(x)),extra=[...picks].filter(x=>!h.has(x));
+  if(!miss.length&&!extra.length){cls={};arr=[];h.forEach(x=>{cls[x]='ok';attackers(S.b,x,opp(col(S.b[x]))).forEach(a=>arr.push([a,x,'#c03a2b']))});
+    if(pin)return win(t0.ok);
+    return win(h.size?'Alles gefunden: '+[...h].map(x=>DE[S.b[x].toLowerCase()]+' '+nm(x)).join(', ')+'.':'Richtig, hier hängt nichts. Zu wissen, dass nichts los ist, gehört auch dazu.')}
+  arr=[];
+  if(pin&&extra.length){cls[extra[0]]='no';say('bad','Diese Figur ist nicht gefesselt: Zieht sie weg, steht der König nicht im Schach. Nimm die Markierung weg.')}
+  else if(extra.length){const x=extra[0],c=col(S.b[x]),a=attackers(S.b,x,opp(c)),d=attackers(S.b,x,c);cls[x]='no';
+    a.forEach(j=>arr.push([j,x,'#c03a2b']));d.forEach(j=>arr.push([j,x,'#1e8a4c']));
+    say('bad',`${DE[S.b[x].toLowerCase()]} ${nm(x)} hängt nicht: ${a.length?'Die Figur ist angegriffen, aber auch gedeckt (grün).':'Niemand greift die Figur an.'} Nimm die Markierung weg.`)}
+  else say('bad',miss.length===1?`Fast. Eine ${pin?'gefesselte':'hängende'} Figur fehlt noch.`:`Es fehlen noch ${miss.length}.`);
+  draw();
+}
+function answer(yes){
+  const t=task(),f=sq(t.mv.slice(0,2)),to=sq(t.mv.slice(2)),r=judge(S,f,to),safe=!r.reply;
+  arr=[];
+  if(yes===safe){state='solved';save();say('good',t.ok);controls();S=make(S,f,to);last=[f,to];draw();
+    if(r.reply)timer=setTimeout(()=>{arr=[[r.reply[0],r.reply[1],'#c03a2b']];draw();timer=setTimeout(()=>{S=make(S,...r.reply);last=r.reply;arr=[];draw()},1400)},700);return}
+  if(safe){state='wrong';say('bad','Doch, der Zug ist sicher. Prüfe, ob wirklich eine Figur auf dieses Feld schlagen kann.');controls();return draw()}
+  S=make(S,f,to);last=[f,to];refute(r.reply,'Leider nicht. Schau, was passiert.');
+}
+function solution(){
+  const t=task();hint=99;
+  if(t.k==='find'){picks=new Set([...hanging(S.b,'w'),...hanging(S.b,'b')]);return check()}
+  if(t.k==='choose'){return choosePick(t.ans)}
+  if(t.k==='route'){const pa=bfsPath(S.b,sq(t.from),sq(t.to));arr=[];for(let k=1;k<pa.length;k++)arr.push([pa[k-1],pa[k],'#1e8a4c']);say('tip','So geht es in '+t.n+' Zügen (grüne Pfeile). Spiel den Weg selbst.');controls();return draw()}
+  if(t.k==='mark'){picks=new Set(markTargets(S,t.p).keys);return markCheck()}
+  if(t.k==='plan'){state='open';return planPick(t.best)}
+  if(t.k==='tac'){const u=t.sol.split(' ')[0];arr=[[sq(u.slice(0,2)),sq(u.slice(2)),'#1e8a4c']];say('tip','Zum Beispiel so (grüner Pfeil). Spiel den Zug selbst.');controls();return draw()}
+  if(t.k==='pinned'){picks=new Set(pinnedSet(S));return check()}
+  if(t.k==='worth'||t.k==='num'){const n=exchange(S,...uci(t.mv)).net;return judgeExchange(t.k==='num'?n:Math.sign(n))}
+  if(t.k==='safe'){const r=judge(S,sq(t.mv.slice(0,2)),sq(t.mv.slice(2)));return answer(!r.reply)}
+  const ms=legal(S).map(m=>[m,judge(S,...m).score]).sort((a,b)=>b[1]-a[1]),m=ms[0][0];
+  arr=[[m[0],m[1],'#1e8a4c']];say('tip','Zum Beispiel so (grüner Pfeil). Spiel den Zug selbst.');controls();draw();
+}
+function home(){clearTimeout(timer);$('game').hidden=true;$('home').hidden=false;
+  LS.forEach((l,j)=>{let d={};try{d=JSON.parse(localStorage.getItem(l.key)||'{}')}catch(e){}
+    if(j===L)d=Object.assign(d,done);const n=Object.keys(d).length,all=l.T.flat().length;
+    $('l'+(j+1)+'s').textContent=n?`${Math.min(n,all)} von ${all} Schritten geschafft`:l.time})}
+$('l1').onclick=()=>open_(0);$('l2').onclick=()=>open_(1);$('l3').onclick=()=>open_(2);$('l4').onclick=()=>open_(3);$('l5').onclick=()=>open_(4);
+$('back').onclick=home;
+$('xray').onclick=()=>{xray=!xray;$('xray').classList.toggle('on',xray);$('xray').setAttribute('aria-pressed',xray);$('legend').hidden=!xray;draw()};
+$('ovm').onclick=()=>{ovMob=!ovMob;syncTools();draw()};$('ovs').onclick=()=>{ovStruct=!ovStruct;syncTools();draw()};
+function boot(d){const l=LS[d?.L|0];
+  if(d&&d.open&&l&&l.T[d.ph]?.[d.ix]){open_(d.L|0);go(d.ph,d.ix)}else home()}
+try{done=JSON.parse(localStorage.getItem(LS[0].key)||'{}')}catch(e){}
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js'));
+window.claude?.hot?.snapshot(()=>({L,ph,ix,open:!$('game').hidden}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
