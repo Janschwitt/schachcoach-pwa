@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Schachcoach Mittelspiel</title>
-<meta name="claude:search" content="Interaktiver Schachtrainer auf Deutsch für das Mittelspiel. Lektionen zu hängenden Figuren, Abtauschfolgen, Taktik (Gabel, Fesselung, Spieß, Abzug) und Positionsspiel (Aktivität, offene Linien, Bauernstruktur) und Planen (Schwächen angreifen) sowie Eröffnungen (Grundregeln, Repertoire, Fallen wie Schäfermatt und Légal) mit Brett, animierten Erklärungen, Röntgenblick für Feldkontrolle und Übungen mit Hinweisen und Widerlegungen. Chess coach, tactics trainer.">
+<meta name="claude:search" content="Interaktiver Schachtrainer auf Deutsch für das Mittelspiel. Lektionen zu hängenden Figuren, Abtauschfolgen, Taktik (Gabel, Fesselung, Spieß, Abzug) und Positionsspiel (Aktivität, offene Linien, Bauernstruktur) und Planen (Schwächen angreifen) sowie Eröffnungen (Grundregeln, Repertoire, Fallen wie Schäfermatt und Légal) mit Brett, animierten Erklärungen, Röntgenblick für Feldkontrolle und Übungen mit Hinweisen und Widerlegungen. Chess coach: openings, middlegame, tactics trainer.">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
 <style>
 :root{ /* Layout: Brett links, Coach rechts; am Handy gestapelt */
@@ -32,6 +32,9 @@ button:disabled{opacity:.4;cursor:default}
 .lvl{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;text-align:left;padding:14px}
 .lvl b{font:700 28px var(--display);color:var(--accent);text-align:center}
 .lvl small{display:block;color:var(--muted)}
+.lvl small.prog{margin-top:2px;font-size:15px;color:var(--accent)}
+#home>div{display:flex;flex-direction:column;gap:12px}
+#home .top{margin-bottom:0}
 #lesson{display:grid;grid-template-columns:minmax(0,560px) minmax(280px,1fr);gap:28px;align-items:start}
 [hidden]{display:none!important}
 #boardbox{position:relative;width:100%;aspect-ratio:1;container-type:inline-size;border-radius:6px;overflow:hidden;box-shadow:0 2px 14px #0002}
@@ -115,20 +118,34 @@ button:disabled{opacity:.4;cursor:default}
 <body>
 <div class="wrap">
 <div id="home">
-  <h1>Schachcoach: Mittelspiel</h1>
-  <p>Fünf Level, die aufeinander aufbauen. Vor jedem Zug vier Fragen: Was droht mir? Was kann ich gewinnen? Was verbessere ich? Ist mein Zug sicher?</p>
+  <div id="hub">
+    <h1>Schachcoach</h1>
+    <p>Wähle einen Bereich. Jede Lektion hat fünf Stufen: Entdecken, Verstehen, Üben, Anwenden und Schwer.</p>
+    <button class="lvl" id="aOpen"><b>♞&#xFE0E;</b><span>Eröffnung<small>Die ersten zehn Züge: Zentrum, Entwicklung, Rochade, ein kleines Repertoire und die häufigsten Fallen.</small><small class="prog" id="aOpenS"></small></span><span>→</span></button>
+    <button class="lvl" id="aMid"><b>♛&#xFE0E;</b><span>Mittelspiel<small>Das Herzstück: hängende Figuren sehen, Abtausche rechnen, Taktik, Stellungen bewerten und Pläne machen.</small><small class="prog" id="aMidS"></small></span><span>→</span></button>
+    <button class="lvl" id="aEnd" disabled><b>♚&#xFE0E;</b><span>Endspiel<small>Wenn wenig auf dem Brett steht: der aktive König, Bauernendspiele und die wichtigsten Mattführungen.</small><small class="prog" id="aEndS">Kommt als Nächstes</small></span><span>→</span></button>
+    <h2 style="font-size:22px;margin-top:12px">Tipps &amp; Tricks</h2>
+    <a class="lvl" id="tips" href="/spickzettel/" style="text-decoration:none;color:inherit"><b>✓&#xFE0E;</b><span>Spickzettel: Vor jedem Zug<small>Die vier Fragen, Figurenwerte, Taktikmuster und Bauernschwächen zum Nachschlagen.</small></span><span>→</span></a>
+  </div>
+  <div id="sec-open" hidden>
+    <div class="top"><button class="secback">← Start</button><h2>Eröffnung</h2></div>
+    <p>Drei Lektionen für die ersten Züge: Grundregeln, ein kleines Repertoire zum Nachspielen und typische Fallen.</p>
+  <button class="lvl" id="l6"><b>E1</b><span>Grundregeln: Zentrum, Entwicklung, Rochade<small id="l6s">Etwa 25 Minuten</small></span><span>→</span></button>
+  <button class="lvl" id="l7"><b>E2</b><span>Repertoire: Italienisch und Damengambit<small id="l7s">Etwa 25 Minuten</small></span><span>→</span></button>
+  <button class="lvl" id="l8"><b>E3</b><span>Fallen: Schäfermatt, Légal, Elefantenfalle<small id="l8s">Etwa 25 Minuten</small></span><span>→</span></button>
+  </div>
+  <div id="sec-mid" hidden>
+    <div class="top"><button class="secback">← Start</button><h2>Mittelspiel</h2></div>
+    <p>Fünf Level, die aufeinander aufbauen. Vor jedem Zug vier Fragen: Was droht mir? Was kann ich gewinnen? Was verbessere ich? Ist mein Zug sicher?</p>
   <button class="lvl" id="l1"><b>1</b><span>Sehen: Hängende Figuren<small id="l1s">Etwa 25 Minuten</small></span><span>→</span></button>
   <button class="lvl" id="l2"><b>2</b><span>Rechnen: Abtauschfolgen<small id="l2s">Etwa 25 Minuten</small></span><span>→</span></button>
   <button class="lvl" id="l3"><b>3</b><span>Taktik: Gabel, Fesselung, Spieß<small id="l3s">Etwa 30 Minuten</small></span><span>→</span></button>
   <button class="lvl" id="l4"><b>4</b><span>Position: Aktivität, Linien, Struktur<small id="l4s">Etwa 30 Minuten</small></span><span>→</span></button>
   <button class="lvl" id="l5"><b>5</b><span>Planen: Schwächen angreifen<small id="l5s">Etwa 30 Minuten</small></span><span>→</span></button>
-  <h2 style="font-size:22px;margin-top:12px">Eröffnung</h2>
-  <p>Drei Lektionen für die ersten Züge: Grundregeln, ein kleines Repertoire zum Nachspielen und typische Fallen.</p>
-  <button class="lvl" id="l6"><b>E1</b><span>Grundregeln: Zentrum, Entwicklung, Rochade<small id="l6s">Etwa 25 Minuten</small></span><span>→</span></button>
-  <button class="lvl" id="l7"><b>E2</b><span>Repertoire: Italienisch und Damengambit<small id="l7s">Etwa 25 Minuten</small></span><span>→</span></button>
-  <button class="lvl" id="l8"><b>E3</b><span>Fallen: Schäfermatt, Légal, Elefantenfalle<small id="l8s">Etwa 25 Minuten</small></span><span>→</span></button>
-  <h2 style="font-size:22px;margin-top:12px">Nachschlagen</h2>
-  <a class="lvl" href="/spickzettel/" style="text-decoration:none;color:inherit"><b>✓</b><span>Spickzettel: Vor jedem Zug<small>Die vier Fragen zum Nachschlagen</small></span><span>→</span></a>
+  </div>
+  <div id="sec-end" hidden>
+    <div class="top"><button class="secback">← Start</button><h2>Endspiel</h2></div>
+  </div>
 </div>
 <div id="game" hidden>
   <div class="top"><button id="back">← Übersicht</button><h2 id="lt">Hängende Figuren</h2></div>
@@ -346,7 +363,7 @@ const LS=[{key:'schachcoach-l1',title:'Hängende Figuren',T:T1,time:'Etwa 25 Min
   {key:'schachcoach-e2',title:'Eröffnung: Repertoire',T:T7,time:'Etwa 25 Minuten',hw:'Spiel fünf Partien nur mit dem Aufbau aus dieser Lektion: als Weiß e4, Sf3, Lc4, c3, d3 und Rochade, als Schwarz e5 gegen e4 und d5 gegen d4. Notiere nach jeder Partie, an welchem Zug du den Aufbau verlassen hast und was danach passiert ist.'},
   {key:'schachcoach-e3',title:'Eröffnung: Fallen',T:T8,time:'Etwa 25 Minuten',hw:'Frag dich in den ersten zehn Zügen jeder Partie: Was ist die Drohung hinter dem Zug meines Gegners? Wenn er eine Figur oder einen Bauern verschenkt, rechne bis zum Ende, bevor du zugreifst. Und prüf vor jedem eigenen Zug, ob die Dame oder der Läufer auf f2 oder f7 zielt.'}];
 let L=0;
-function open_(n){L=n;T=LS[n].T;ph=0;ix=0;done={};try{done=JSON.parse(localStorage.getItem(LS[n].key)||'{}')}catch(e){}
+function open_(n){L=n;sec=secOf(n);T=LS[n].T;ph=0;ix=0;done={};try{done=JSON.parse(localStorage.getItem(LS[n].key)||'{}')}catch(e){}
   $('lt').textContent=LS[n].title;$('home').hidden=true;$('game').hidden=false;go(0,0)}
 function save(){done[ph+'-'+ix]=1;try{localStorage.setItem(LS[L].key,JSON.stringify(done))}catch(e){}}
 const flip=i=>me==='b'?63-i:i;
@@ -573,12 +590,20 @@ function solution(){
   const ms=legal(S).map(m=>[m,judge(S,...m).score]).sort((a,b)=>b[1]-a[1]),m=ms[0][0];
   arr=[[m[0],m[1],'#1e8a4c']];say('tip','Zum Beispiel so (grüner Pfeil). Spiel den Zug selbst.');controls();draw();
 }
+const AREAS={open:[5,6,7],mid:[0,1,2,3,4],end:[]};
+let sec='hub';
+const secOf=n=>AREAS.open.includes(n)?'open':AREAS.end.includes(n)?'end':'mid';
+function showSec(x){sec=x;$('hub').hidden=x!=='hub';for(const k of Object.keys(AREAS))$('sec-'+k).hidden=x!==k;window.scrollTo(0,0)}
 function home(){clearTimeout(timer);$('game').hidden=true;$('home').hidden=false;
   LS.forEach((l,j)=>{let d={};try{d=JSON.parse(localStorage.getItem(l.key)||'{}')}catch(e){}
     if(j===L)d=Object.assign(d,done);const n=Object.keys(d).length,all=l.T.flat().length;
-    $('l'+(j+1)+'s').textContent=n?`${Math.min(n,all)} von ${all} Schritten geschafft`:l.time})}
+    $('l'+(j+1)+'s').textContent=n?`${Math.min(n,all)} von ${all} Schritten geschafft`:l.time});
+  for(const[k,id]of[['open','aOpenS'],['mid','aMidS'],['end','aEndS']]){const ls=AREAS[k].map(j=>LS[j]);if(!ls.length)continue;let n=0,all=0;ls.forEach((l,q)=>{const j=AREAS[k][q];let d={};try{d=JSON.parse(localStorage.getItem(l.key)||'{}')}catch(e){}if(j===L)d=Object.assign(d,done);n+=Math.min(Object.keys(d).length,l.T.flat().length);all+=l.T.flat().length});$(id).textContent=n?`${n} von ${all} Schritten geschafft`:ls.length+(ls.length===1?' Lektion':' Lektionen')}
+  showSec(sec)}
 $('l1').onclick=()=>open_(0);$('l2').onclick=()=>open_(1);$('l3').onclick=()=>open_(2);$('l4').onclick=()=>open_(3);$('l5').onclick=()=>open_(4);$('l6').onclick=()=>open_(5);$('l7').onclick=()=>open_(6);$('l8').onclick=()=>open_(7);
 $('back').onclick=home;
+$('aOpen').onclick=()=>showSec('open');$('aMid').onclick=()=>showSec('mid');$('aEnd').onclick=()=>showSec('end');
+document.querySelectorAll('.secback').forEach(b=>b.onclick=()=>showSec('hub'));
 $('xray').onclick=()=>{xray=!xray;$('xray').classList.toggle('on',xray);$('xray').setAttribute('aria-pressed',xray);$('legend').hidden=!xray;draw()};
 $('ovm').onclick=()=>{ovMob=!ovMob;syncTools();draw()};$('ovs').onclick=()=>{ovStruct=!ovStruct;syncTools();draw()};
 function boot(d){const l=LS[d?.L|0];
